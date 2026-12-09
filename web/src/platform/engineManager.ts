@@ -1,5 +1,4 @@
 import { isTauriDesktop } from '../services/desktopBridge';
-import { httpProcessingAdapter } from './adapters/httpAdapter';
 import {
   ExecutionMode,
   JobInfo,
@@ -15,11 +14,9 @@ type EngineListener = (engine: ProcessingEngine) => void;
 export interface RegisteredEngineOptions {
   desktopAdapter?: ProcessingEngine;
   browserAdapter?: ProcessingEngine;
-  httpAdapter?: ProcessingEngine;
 }
 
 class EngineManager {
-  private httpAdapter: ProcessingEngine = httpProcessingAdapter;
   private desktopAdapter: ProcessingEngine | null = null;
   private browserAdapter: ProcessingEngine | null = null;
   private activeEngine: ProcessingEngine | null = null;
@@ -30,17 +27,20 @@ class EngineManager {
   private jobCounter = 0;
 
   registerAdapters(adapters: RegisteredEngineOptions): void {
-    if (adapters.httpAdapter) this.httpAdapter = adapters.httpAdapter;
-    if (adapters.desktopAdapter) this.desktopAdapter = adapters.desktopAdapter;
-    if (adapters.browserAdapter) this.browserAdapter = adapters.browserAdapter;
+    if (adapters.desktopAdapter !== undefined) {
+      this.desktopAdapter = adapters.desktopAdapter;
+    }
+    if (adapters.browserAdapter !== undefined) {
+      this.browserAdapter = adapters.browserAdapter;
+    }
     this.activeEngine = null;
   }
 
   getConfiguredMode(): ExecutionMode | 'auto' {
     const viteEnv = (import.meta as ImportMeta & { env?: Record<string, string | undefined> }).env;
     const raw = viteEnv?.VITE_ENGINE_MODE?.trim().toLowerCase();
-    if (raw === 'browser' || raw === 'desktop' || raw === 'http_legacy' || raw === 'http') {
-      return raw === 'http' ? 'http_legacy' : raw;
+    if (raw === 'browser' || raw === 'desktop') {
+      return raw;
     }
     return 'auto';
   }
@@ -55,22 +55,20 @@ class EngineManager {
       this.activeEngine = this.browserAdapter;
       return this.activeEngine;
     }
-    if (configured === 'http_legacy') {
-      this.activeEngine = this.httpAdapter;
-      return this.activeEngine;
-    }
     if ((configured === 'desktop' || isTauriDesktop()) && this.desktopAdapter) {
       this.activeEngine = this.desktopAdapter;
       return this.activeEngine;
     }
-    if (isTauriDesktop()) {
-      this.activeEngine = this.httpAdapter;
+    if (this.browserAdapter) {
+      this.activeEngine = this.browserAdapter;
+      return this.activeEngine;
+    }
+    if (this.desktopAdapter) {
+      this.activeEngine = this.desktopAdapter;
       return this.activeEngine;
     }
 
-    // In standard web sessions without an explicit browser adapter registered yet,
-    // default to httpAdapter (until Phase 4 registers browserAdapter or health check triggers fallback).
-    return this.httpAdapter;
+    throw new Error('No XakuGraph processing engine adapter has been registered.');
   }
 
   setEngine(engine: ProcessingEngine): void {
@@ -85,43 +83,9 @@ class EngineManager {
   }
 
   async resolveBestEngine(): Promise<ProcessingEngine> {
-    const configured = this.getConfiguredMode();
-    if (configured === 'browser' && this.browserAdapter) {
-      this.setEngine(this.browserAdapter);
-      return this.browserAdapter;
-    }
-    if (configured === 'http_legacy') {
-      this.setEngine(this.httpAdapter);
-      return this.httpAdapter;
-    }
-    if ((configured === 'desktop' || isTauriDesktop()) && this.desktopAdapter) {
-      this.setEngine(this.desktopAdapter);
-      return this.desktopAdapter;
-    }
-    if (isTauriDesktop()) {
-      this.setEngine(this.httpAdapter);
-      return this.httpAdapter;
-    }
-
-    // Standard web session: probe HTTP backend briefly; if unavailable and browserAdapter exists, switch cleanly.
-    try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 1500);
-      try {
-        await this.httpAdapter.getHealth({ signal: controller.signal });
-        this.setEngine(this.httpAdapter);
-        return this.httpAdapter;
-      } finally {
-        clearTimeout(timeout);
-      }
-    } catch {
-      if (this.browserAdapter) {
-        this.setEngine(this.browserAdapter);
-        return this.browserAdapter;
-      }
-      this.setEngine(this.httpAdapter);
-      return this.httpAdapter;
-    }
+    const engine = this.getEngine();
+    this.setEngine(engine);
+    return engine;
   }
 
   async getCapabilities(): Promise<PlatformCapabilities> {
@@ -218,10 +182,10 @@ class EngineManager {
   async cancelJob(jobId: string): Promise<boolean> {
     const entry = this.activeJobs.get(jobId);
     if (!entry) return false;
-    entry.controller.abort();
-    const cancelledBackend = await this.getEngine().cancelJob(jobId).catch(() => false);
     this.activeJobs.delete(jobId);
+    entry.controller.abort();
     this.emitJobs();
+    const cancelledBackend = await this.getEngine().cancelJob(jobId).catch(() => false);
     return cancelledBackend || true;
   }
 }

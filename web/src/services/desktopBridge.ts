@@ -2,16 +2,27 @@ export interface DesktopRuntimeInfo {
   core_version: string;
   app_version: string;
   platform: string;
-  backend_url: string;
-  backend_reachable: boolean;
-  managed_backend_pid: number | null;
+  worker_running: boolean;
+  worker_pid: number | null;
+  protocol_version: string | null;
   backend_dir: string | null;
+}
+
+export interface WorkerStatusSnapshot {
+  running: boolean;
+  pid: number | null;
+  protocol_version: string | null;
+  backend_dir: string | null;
+  recent_stderr: string[];
 }
 
 export interface NativeVectorResult {
   cosine_similarity: number;
+  cosine_distance: number;
   euclidean_distance: number;
+  manhattan_distance: number;
   dot_product: number;
+  dimension: number;
 }
 
 interface TauriInternals {
@@ -26,9 +37,6 @@ interface TauriGlobalWindow extends Window {
     };
   };
 }
-
-const DEFAULT_DESKTOP_API_BASE = 'http://127.0.0.1:8000/api';
-const DEFAULT_WEB_API_BASE = '/api';
 
 function getTauriInvoke():
   | (<T>(cmd: string, args?: Record<string, unknown>) => Promise<T>)
@@ -57,18 +65,6 @@ export function isTauriDesktop(): boolean {
   return protocol === 'tauri:' || hostname === 'tauri.localhost';
 }
 
-export function resolveApiBase(): string {
-  const viteEnv = (import.meta as ImportMeta & { env?: Record<string, string | undefined> }).env;
-  const configured = viteEnv?.VITE_API_BASE?.trim();
-  if (configured) {
-    return configured.replace(/\/+$/, '');
-  }
-  if (isTauriDesktop()) {
-    return DEFAULT_DESKTOP_API_BASE;
-  }
-  return DEFAULT_WEB_API_BASE;
-}
-
 async function invokeTauriCommand<T>(
   command: string,
   args?: Record<string, unknown>
@@ -84,8 +80,8 @@ export async function getDesktopRuntimeInfo(): Promise<DesktopRuntimeInfo | null
   return invokeTauriCommand<DesktopRuntimeInfo>('get_desktop_runtime_info');
 }
 
-export async function ensureDesktopBackendRunning(): Promise<DesktopRuntimeInfo | null> {
-  return invokeTauriCommand<DesktopRuntimeInfo>('ensure_backend_running');
+export async function restartDesktopPythonWorker(): Promise<WorkerStatusSnapshot | null> {
+  return invokeTauriCommand<WorkerStatusSnapshot>('python_worker_restart');
 }
 
 export async function computeVectorSimilarityNative(

@@ -1,32 +1,26 @@
 from pathlib import Path
 
-from fastapi.testclient import TestClient
+import pytest
 
-from app.main import app
 from app.services.machine_learning.ml_service import SAMPLE_IRIS_RUN_ID
+from app.workers.dispatcher import WorkerDispatchError, dispatch_command
 
-client = TestClient(app)
 
-
-def test_list_and_get_ml_runs_api(isolated_storage: Path) -> None:
-    list_res = client.get("/api/ml/runs")
-    assert list_res.status_code == 200
-    data = list_res.json()
+def test_list_and_get_ml_runs_dispatch(isolated_storage: Path) -> None:
+    data = dispatch_command("ml.runs", {})
     assert data["total"] >= 2
 
-    detail_res = client.get(f"/api/ml/runs/{SAMPLE_IRIS_RUN_ID}")
-    assert detail_res.status_code == 200
-    detail = detail_res.json()
+    detail = dispatch_command("ml.get_run", {"run_id": SAMPLE_IRIS_RUN_ID})
     assert detail["task_type"] == "classification"
     assert len(detail["training_history"]) == 10
     assert detail["classification"]["accuracy"] > 0.8
 
 
-def test_train_import_and_delete_ml_run_api(isolated_storage: Path) -> None:
-    train_res = client.post(
-        "/api/ml/train",
-        json={
-            "name": "API Iris GBDT",
+def test_train_import_and_delete_ml_run_dispatch(isolated_storage: Path) -> None:
+    trained = dispatch_command(
+        "ml.train",
+        {
+            "name": "Worker Iris GBDT",
             "dataset_id": "sample-iris-dataset",
             "task_type": "classification",
             "target_column": "species",
@@ -35,15 +29,13 @@ def test_train_import_and_delete_ml_run_api(isolated_storage: Path) -> None:
             "test_size": 0.25,
         },
     )
-    assert train_res.status_code == 201
-    trained = train_res.json()
     assert trained["source"] == "local_training"
     assert len(trained["training_history"]) == 5
 
-    import_res = client.post(
-        "/api/ml/import",
-        json={
-            "name": "API Imported Regression",
+    imported = dispatch_command(
+        "ml.import_run",
+        {
+            "name": "Worker Imported Regression",
             "task_type": "regression",
             "algorithm": "lightgbm",
             "target_column": "score",
@@ -54,38 +46,40 @@ def test_train_import_and_delete_ml_run_api(isolated_storage: Path) -> None:
             ],
         },
     )
-    assert import_res.status_code == 201
-    imported = import_res.json()
     assert imported["regression"]["r2"] > 0.95
 
-    del_res = client.delete(f"/api/ml/runs/{trained['id']}")
-    assert del_res.status_code == 200
-    assert del_res.json()["deleted"] is True
+    del_res = dispatch_command("ml.delete_run", {"run_id": trained["id"]})
+    assert del_res["deleted"] is True
 
 
-def test_ml_api_error_codes(isolated_storage: Path) -> None:
-    assert client.delete(f"/api/ml/runs/{SAMPLE_IRIS_RUN_ID}").status_code == 403
-    assert client.get("/api/ml/runs/nonexistent-id").status_code == 404
-    assert (
-        client.post(
-            "/api/ml/train",
-            json={
+def test_ml_dispatch_error_codes(isolated_storage: Path) -> None:
+    with pytest.raises(WorkerDispatchError) as prot:
+        dispatch_command("ml.delete_run", {"run_id": SAMPLE_IRIS_RUN_ID})
+    assert prot.value.status == 403
+
+    with pytest.raises(WorkerDispatchError) as missing_run:
+        dispatch_command("ml.get_run", {"run_id": "nonexistent-id"})
+    assert missing_run.value.status == 404
+
+    with pytest.raises(WorkerDispatchError) as missing_ds:
+        dispatch_command(
+            "ml.train",
+            {
                 "dataset_id": "missing-ds",
                 "task_type": "classification",
                 "target_column": "species",
             },
-        ).status_code
-        == 404
-    )
-    assert (
-        client.post(
-            "/api/ml/train",
-            json={
+        )
+    assert missing_ds.value.status == 404
+
+    with pytest.raises(WorkerDispatchError) as bad_target:
+        dispatch_command(
+            "ml.train",
+            {
                 "dataset_id": "sample-iris-dataset",
                 "task_type": "regression",
                 "target_column": "species",
                 "algorithm": "ridge",
             },
-        ).status_code
-        == 400
-    )
+        )
+    assert bad_target.value.status == 400

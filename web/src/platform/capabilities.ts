@@ -50,7 +50,7 @@ export async function probeBrowserRuntime(): Promise<RuntimeProbeResult> {
 }
 
 export function buildFeatureMatrix(mode: ExecutionMode): FeatureCapability[] {
-  if (mode === 'desktop' || mode === 'http_legacy') {
+  if (mode === 'desktop') {
     return [
       {
         id: 'datasets_all_formats',
@@ -64,10 +64,7 @@ export function buildFeatureMatrix(mode: ExecutionMode): FeatureCapability[] {
         module: 'vectors',
         label: 'High-Dimensional Vector & Matrix Math',
         level: 'full',
-        reason:
-          mode === 'desktop'
-            ? 'Executes directly in native Rust (xakugraph-core + Rayon).'
-            : 'Executes locally via NumPy / xakugraph-core.',
+        reason: 'Executes directly in native Rust (xakugraph-core + Rayon).',
       },
       {
         id: 'embeddings_neural',

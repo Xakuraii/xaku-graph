@@ -8,8 +8,8 @@ import { engineManager } from '../platform/engineManager';
 import { ExecutionMode, PlatformCapabilities } from '../platform/types';
 import { apiClient } from '../services/apiClient';
 import {
-  ensureDesktopBackendRunning,
   isTauriDesktop,
+  restartDesktopPythonWorker,
 } from '../services/desktopBridge';
 import { HealthResponse } from '../types/api';
 
@@ -90,12 +90,12 @@ export const App: React.FC = () => {
     } catch {
       if (isTauriDesktop()) {
         try {
-          await ensureDesktopBackendRunning();
+          await restartDesktopPythonWorker();
           const data = await apiClient.getHealth();
           setHealth(data);
           return;
         } catch {
-          // Backend auto-recovery failed; fall through to disconnected state
+          // Worker restart recovery failed; fall through to disconnected state
         }
       }
       setHealth(null);

@@ -46,7 +46,7 @@ import {
   VectorSimilarityResponse,
 } from '../types/api';
 
-export type ExecutionMode = 'desktop' | 'browser' | 'http_legacy';
+export type ExecutionMode = 'desktop' | 'browser';
 
 export type FeatureSupportLevel =
   | 'full'
@@ -67,7 +67,7 @@ export interface FeatureCapability {
 
 export interface StorageStats {
   mode: ExecutionMode;
-  backend: 'sqlite_parquet' | 'indexeddb_opfs' | 'remote_http';
+  backend: 'sqlite_parquet' | 'indexeddb_opfs';
   usageBytes: number | null;
   quotaBytes: number | null;
   datasetCount?: number;

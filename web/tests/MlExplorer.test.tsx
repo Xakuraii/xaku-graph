@@ -1,6 +1,8 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MlExplorer } from '../src/features/machine-learning/MlExplorer';
+import { engineManager } from '../src/platform/engineManager';
+import { installMockEngine } from './helpers/mockEngine';
 
 const SAMPLE_IRIS_RUN = {
   id: 'sample-ml-iris-classification',
@@ -91,45 +93,29 @@ const SAMPLE_IRIS_RUN = {
 
 describe('MlExplorer Stage 3', () => {
   beforeEach(() => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockImplementation((url: string) => {
-        if (url === '/api/ml/runs') {
-          return Promise.resolve({
-            ok: true,
-            json: () => Promise.resolve({ runs: [SAMPLE_IRIS_RUN], total: 1 }),
-          });
-        }
-        if (url === '/api/datasets') {
-          return Promise.resolve({
-            ok: true,
-            json: () =>
-              Promise.resolve({
-                datasets: [
-                  {
-                    id: 'sample-iris-dataset',
-                    name: 'Iris Benchmark Sample',
-                    row_count: 30,
-                    column_count: 5,
-                    columns: ['sepal_length', 'sepal_width', 'petal_length', 'petal_width', 'species'],
-                    memory_bytes: 2048,
-                    is_sample: true,
-                    source_format: 'csv',
-                  },
-                ],
-                total: 1,
-              }),
-          });
-        }
-        if (url.startsWith('/api/ml/runs/')) {
-          return Promise.resolve({
-            ok: true,
-            json: () => Promise.resolve(SAMPLE_IRIS_RUN),
-          });
-        }
-        return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
-      })
-    );
+    installMockEngine({
+      listMlRuns: async () => ({ runs: [SAMPLE_IRIS_RUN], total: 1 }),
+      listDatasets: async () => ({
+        datasets: [
+          {
+            id: 'sample-iris-dataset',
+            name: 'Iris Benchmark Sample',
+            row_count: 30,
+            column_count: 5,
+            columns: ['sepal_length', 'sepal_width', 'petal_length', 'petal_width', 'species'],
+            memory_bytes: 2048,
+            is_sample: true,
+            source_format: 'csv',
+          },
+        ],
+        total: 1,
+      }),
+      getMlRun: async () => SAMPLE_IRIS_RUN,
+    });
+  });
+
+  afterEach(() => {
+    engineManager.resetEngine();
   });
 
   it('renders KPI cards and training/validation loss & score curves', async () => {

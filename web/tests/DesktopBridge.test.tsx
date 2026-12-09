@@ -1,11 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { apiClient } from '../src/services/apiClient';
+import { DesktopProcessingAdapter } from '../src/platform/adapters/desktopAdapter';
 import {
   computeVectorSimilarityNative,
-  ensureDesktopBackendRunning,
   getDesktopRuntimeInfo,
   isTauriDesktop,
-  resolveApiBase,
+  restartDesktopPythonWorker,
 } from '../src/services/desktopBridge';
 
 interface MutableTauriWindow extends Window {
@@ -14,7 +13,7 @@ interface MutableTauriWindow extends Window {
   };
 }
 
-describe('desktopBridge & dynamic API base', () => {
+describe('desktopBridge & Tauri IPC routing', () => {
   const originalLocation = window.location;
 
   afterEach(() => {
@@ -25,22 +24,19 @@ describe('desktopBridge & dynamic API base', () => {
       value: originalLocation,
     });
     vi.restoreAllMocks();
-    vi.unstubAllGlobals();
   });
 
-  it('defaults to relative /api in standard browser sessions', () => {
+  it('returns false in standard browser sessions', () => {
     expect(isTauriDesktop()).toBe(false);
-    expect(resolveApiBase()).toBe('/api');
   });
 
-  it('detects Tauri desktop runtime on tauri.localhost and routes API calls to local engine', () => {
+  it('detects Tauri desktop runtime on tauri.localhost', () => {
     Object.defineProperty(window, 'location', {
       configurable: true,
       value: new URL('http://tauri.localhost/'),
     });
 
     expect(isTauriDesktop()).toBe(true);
-    expect(resolveApiBase()).toBe('http://127.0.0.1:8000/api');
   });
 
   it('invokes Tauri IPC commands when __TAURI_INTERNALS__.invoke is injected', async () => {
@@ -50,24 +46,25 @@ describe('desktopBridge & dynamic API base', () => {
         core_version: '1.0.0',
         app_version: '1.0.0',
         platform: 'windows',
-        backend_url: 'http://127.0.0.1:8000',
-        backend_reachable: true,
-        managed_backend_pid: 4242,
+        worker_running: true,
+        worker_pid: 4242,
+        protocol_version: '1.0',
         backend_dir: 'D:\\Project\\backend',
       })
       .mockResolvedValueOnce({
-        core_version: '1.0.0',
-        app_version: '1.0.0',
-        platform: 'windows',
-        backend_url: 'http://127.0.0.1:8000',
-        backend_reachable: true,
-        managed_backend_pid: 4242,
+        running: true,
+        pid: 5151,
+        protocol_version: '1.0',
         backend_dir: 'D:\\Project\\backend',
+        recent_stderr: [],
       })
       .mockResolvedValueOnce({
         cosine_similarity: 1,
+        cosine_distance: 0,
         euclidean_distance: 0,
+        manhattan_distance: 0,
         dot_product: 5,
+        dimension: 2,
       });
 
     (window as MutableTauriWindow).__TAURI_INTERNALS__ = {
@@ -75,50 +72,47 @@ describe('desktopBridge & dynamic API base', () => {
     };
 
     expect(isTauriDesktop()).toBe(true);
-    expect(resolveApiBase()).toBe('http://127.0.0.1:8000/api');
 
     const runtimeInfo = await getDesktopRuntimeInfo();
-    expect(runtimeInfo?.managed_backend_pid).toBe(4242);
+    expect(runtimeInfo?.worker_pid).toBe(4242);
+    expect(runtimeInfo?.worker_running).toBe(true);
 
-    const ensured = await ensureDesktopBackendRunning();
-    expect(ensured?.backend_reachable).toBe(true);
+    const restarted = await restartDesktopPythonWorker();
+    expect(restarted?.running).toBe(true);
+    expect(restarted?.pid).toBe(5151);
 
     const nativeResult = await computeVectorSimilarityNative([1, 2], [1, 2]);
     expect(nativeResult?.dot_product).toBe(5);
 
     expect(invokeMock).toHaveBeenNthCalledWith(1, 'get_desktop_runtime_info', undefined);
-    expect(invokeMock).toHaveBeenNthCalledWith(2, 'ensure_backend_running', undefined);
+    expect(invokeMock).toHaveBeenNthCalledWith(2, 'python_worker_restart', undefined);
     expect(invokeMock).toHaveBeenNthCalledWith(3, 'compute_vector_similarity_native', {
       vectorA: [1, 2],
       vectorB: [1, 2],
     });
   });
 
-  it('routes apiClient.getHealth to localhost:8000 inside Tauri desktop shell', async () => {
+  it('routes DesktopProcessingAdapter.getHealth directly through persistent Python stdio worker IPC', async () => {
+    const invokeMock = vi.fn().mockResolvedValue({
+      status: 'healthy',
+      version: '1.0.0',
+      environment: 'desktop-native-worker',
+      timestamp: new Date().toISOString(),
+      modules: {},
+      system_info: { python_version: '3.12.10', platform: 'Windows', debug: false },
+    });
     (window as MutableTauriWindow).__TAURI_INTERNALS__ = {
-      invoke: vi.fn(),
+      invoke: invokeMock,
     };
 
-    const fetchMock = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        status: 'healthy',
-        app: 'XakuGraph',
-        version: '1.0.0',
-        rust_core_active: true,
-      }),
-    });
-    vi.stubGlobal('fetch', fetchMock);
-
-    const health = await apiClient.getHealth();
+    const adapter = new DesktopProcessingAdapter();
+    const health = await adapter.getHealth();
     expect(health.status).toBe('healthy');
-    expect(fetchMock).toHaveBeenCalledWith(
-      'http://127.0.0.1:8000/api/health',
-      expect.objectContaining({
-        headers: expect.objectContaining({
-          'Content-Type': 'application/json',
-        }),
-      })
-    );
+    expect(invokeMock).toHaveBeenCalledWith('python_worker_call', {
+      method: 'health',
+      params: {},
+      jobId: null,
+      timeoutMs: 180_000,
+    });
   });
 });

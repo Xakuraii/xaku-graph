@@ -53,7 +53,6 @@ import {
   ProcessingOptions,
   StorageStats,
 } from '../types';
-import { httpProcessingAdapter } from './httpAdapter';
 
 interface TauriWin extends Window {
   __TAURI_INTERNALS__?: {
@@ -142,14 +141,10 @@ async function workerCall<T>(
       timeoutMs: 180_000,
     });
     if (res === undefined) {
-      // Bare unit-test mock returning undefined: propagate sentinel to fallback cleanly
-      throw new Error('TAURI_MOCK_UNDEFINED');
+      throw new ApiError(503, `Desktop Python worker returned no payload for '${method}'.`);
     }
     return res;
   } catch (err) {
-    if (err instanceof Error && err.message === 'TAURI_MOCK_UNDEFINED') {
-      throw err;
-    }
     throw parseWorkerError(err);
   } finally {
     options?.signal?.removeEventListener('abort', onAbort);
@@ -186,14 +181,7 @@ export class DesktopProcessingAdapter implements ProcessingEngine {
   }
 
   async getHealth(options?: ProcessingOptions): Promise<HealthResponse> {
-    try {
-      return await workerCall<HealthResponse>('health', {}, options);
-    } catch (err) {
-      if (err instanceof Error && err.message === 'TAURI_MOCK_UNDEFINED') {
-        return httpProcessingAdapter.getHealth(options);
-      }
-      throw err;
-    }
+    return workerCall<HealthResponse>('health', {}, options);
   }
 
   // Datasets (Persistent Python Worker + Polars)
@@ -220,7 +208,7 @@ export class DesktopProcessingAdapter implements ProcessingEngine {
       bytes,
     });
     if (!stagedPath) {
-      return httpProcessingAdapter.uploadDataset(file, name, options);
+      throw new ApiError(500, 'Failed to stage dataset file in Tauri desktop host.');
     }
     return workerCall(
       'datasets.ingest_file',
@@ -370,7 +358,7 @@ export class DesktopProcessingAdapter implements ProcessingEngine {
         bytes,
       });
       if (!filePath) {
-        return httpProcessingAdapter.createImageEmbeddingSpace(name, modelId, files, options);
+        throw new ApiError(500, `Failed to stage image file '${file.name}' in Tauri desktop host.`);
       }
       stagedFiles.push({ filename: file.name, file_path: filePath });
     }

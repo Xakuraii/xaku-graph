@@ -2,12 +2,9 @@ from pathlib import Path
 
 import polars as pl
 import pytest
-from fastapi.testclient import TestClient
 
-from app.main import app
 from app.services.datasets.analysis_service import DatasetAnalysisService
-
-client = TestClient(app)
+from app.workers.dispatcher import dispatch_command
 
 
 def test_query_rows_search_filter_sort_paginate():
@@ -131,28 +128,29 @@ def test_compute_correlations_pearson_and_spearman():
     assert spearman.matrix[0][2] == -1.0
 
 
-def test_analysis_api_endpoints_on_sample(isolated_storage: Path):
-    rows_res = client.get("/api/datasets/sample-iris-dataset/rows?search=setosa&limit=5")
-    assert rows_res.status_code == 200
-    rows_data = rows_res.json()
+def test_analysis_dispatch_on_sample(isolated_storage: Path):
+    rows_data = dispatch_command(
+        "datasets.query_rows",
+        {"dataset_id": "sample-iris-dataset", "search": "setosa", "limit": 5},
+    )
     assert rows_data["filtered_rows"] == 10
     assert len(rows_data["rows"]) == 5
 
-    dist_res = client.get("/api/datasets/sample-iris-dataset/distributions?bins=10")
-    assert dist_res.status_code == 200
-    dist_data = dist_res.json()
+    dist_data = dispatch_command(
+        "datasets.distributions",
+        {"dataset_id": "sample-iris-dataset", "bins": 10},
+    )
     assert dist_data["bins"] == 10
     assert len(dist_data["distributions"]) == 5
 
-    qual_res = client.get("/api/datasets/sample-iris-dataset/quality")
-    assert qual_res.status_code == 200
-    qual_data = qual_res.json()
+    qual_data = dispatch_command("datasets.quality", {"dataset_id": "sample-iris-dataset"})
     assert qual_data["completeness_percentage"] == 100.0
     assert qual_data["row_count"] == 30
 
-    corr_res = client.get("/api/datasets/sample-iris-dataset/correlations?method=spearman")
-    assert corr_res.status_code == 200
-    corr_data = corr_res.json()
+    corr_data = dispatch_command(
+        "datasets.correlations",
+        {"dataset_id": "sample-iris-dataset", "method": "spearman"},
+    )
     assert corr_data["method"] == "spearman"
     assert len(corr_data["columns"]) == 4
     assert len(corr_data["matrix"]) == 4

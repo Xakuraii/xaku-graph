@@ -1,91 +1,57 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import App from '../src/app/App';
+import { engineManager } from '../src/platform/engineManager';
+import { installMockEngine } from './helpers/mockEngine';
 
-// Mock fetch for API communication
 beforeEach(() => {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn().mockImplementation((url: string) => {
-      if (url.includes('/api/health')) {
-        return Promise.resolve({
-          ok: true,
-          json: () =>
-            Promise.resolve({
-              status: 'healthy',
-              version: '1.0.0',
-              environment: 'test',
-              timestamp: new Date().toISOString(),
-              modules: {},
-              system_info: {
-                python_version: '3.12.10',
-                platform: 'Windows',
-                debug: true,
-              },
-            }),
-        });
-      }
+  installMockEngine({
+    listDatasets: async () => ({
+      datasets: [
+        {
+          id: 'sample-iris-dataset',
+          name: 'Iris Benchmark Sample (30 samples)',
+          row_count: 30,
+          column_count: 5,
+          columns: ['sepal_length', 'species'],
+          memory_bytes: 1200,
+          is_sample: true,
+          source_format: 'csv',
+        },
+      ],
+      total: 1,
+    }),
+    getSampleDataset: async () => ({
+      summary: {
+        id: 'sample-iris-dataset',
+        name: 'Iris Benchmark Sample (30 samples)',
+        row_count: 30,
+        column_count: 5,
+        columns: ['sepal_length', 'species'],
+        memory_bytes: 1200,
+        is_sample: true,
+        source_format: 'csv',
+      },
+      columns: [
+        {
+          name: 'sepal_length',
+          dtype: 'Float64',
+          null_count: 0,
+          null_percentage: 0,
+          unique_count: 20,
+          min_value: 4.3,
+          max_value: 7.9,
+          mean_value: 5.84,
+        },
+      ],
+      preview_rows: [{ sepal_length: 5.1, species: 'setosa' }],
+      metadata: {},
+    }),
+  });
+});
 
-      if (url === '/api/datasets') {
-        return Promise.resolve({
-          ok: true,
-          json: () =>
-            Promise.resolve({
-              datasets: [
-                {
-                  id: 'sample-iris-dataset',
-                  name: 'Iris Benchmark Sample (30 samples)',
-                  row_count: 30,
-                  column_count: 5,
-                  columns: ['sepal_length', 'species'],
-                  memory_bytes: 1200,
-                  is_sample: true,
-                  source_format: 'csv',
-                },
-              ],
-              total: 1,
-            }),
-        });
-      }
-
-      if (url.includes('/api/datasets/sample')) {
-        return Promise.resolve({
-          ok: true,
-          json: () =>
-            Promise.resolve({
-              summary: {
-                id: 'sample-iris-dataset',
-                name: 'Iris Benchmark Sample (30 samples)',
-                row_count: 30,
-                column_count: 5,
-                columns: ['sepal_length', 'species'],
-                memory_bytes: 1200,
-                is_sample: true,
-                source_format: 'csv',
-              },
-              columns: [
-                {
-                  name: 'sepal_length',
-                  dtype: 'Float64',
-                  null_count: 0,
-                  unique_count: 20,
-                  min_value: 4.3,
-                  max_value: 7.9,
-                  mean_value: 5.84,
-                },
-              ],
-              preview_rows: [{ sepal_length: 5.1, species: 'setosa' }],
-              metadata: {},
-            }),
-        });
-      }
-
-      return Promise.resolve({
-        ok: true,
-        json: () => Promise.resolve({}),
-      });
-    })
-  );
+afterEach(() => {
+  engineManager.resetEngine();
 });
 
 describe('XakuGraph App Foundation', () => {

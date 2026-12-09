@@ -10,18 +10,6 @@ class Settings(BaseSettings):
     DEBUG: bool = True
     LOG_LEVEL: str = "INFO"
 
-    BACKEND_HOST: str = "127.0.0.1"
-    BACKEND_PORT: int = 8000
-    ALLOWED_ORIGINS: list[str] = [
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-        "http://localhost:4173",
-        "http://127.0.0.1:4173",
-        "tauri://localhost",
-        "http://tauri.localhost",
-        "https://tauri.localhost",
-    ]
-
     # Storage paths relative to project root or configured via env
     DATA_DIR: Path = Path(__file__).resolve().parent.parent.parent.parent / "data"
     UPLOADS_DIR: Path = DATA_DIR / "uploads"

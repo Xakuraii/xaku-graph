@@ -1,6 +1,8 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { RagExplorer } from '../src/features/rag/RagExplorer';
+import { engineManager } from '../src/platform/engineManager';
+import { installMockEngine } from './helpers/mockEngine';
 
 const SAMPLE_COLLECTION = {
   id: 'sample-xakugraph-rag-docs',
@@ -17,233 +19,203 @@ const SAMPLE_COLLECTION = {
 
 describe('RagExplorer Stage 3', () => {
   beforeEach(() => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockImplementation((url: string, init?: RequestInit) => {
-        if (url === '/api/rag/connectors') {
-          return Promise.resolve({
-            ok: true,
-            json: () =>
-              Promise.resolve([
-                {
-                  connector_type: 'local_rag',
-                  name: 'Local RAG Store',
-                  description: 'Built-in',
-                  available: true,
-                  read_only: true,
-                  connection_fields: [],
-                },
-                {
-                  connector_type: 'chromadb',
-                  name: 'ChromaDB (Read-Only)',
-                  description: 'Chroma',
-                  available: false,
-                  read_only: true,
-                  connection_fields: ['path', 'host'],
-                  install_hint: 'Install .[rag]',
-                },
-              ]),
-          });
-        }
-        if (url === '/api/rag/collections') {
-          return Promise.resolve({
-            ok: true,
-            json: () => Promise.resolve({ collections: [SAMPLE_COLLECTION], total: 1 }),
-          });
-        }
-        if (url.startsWith('/api/embeddings/models')) {
-          return Promise.resolve({
-            ok: true,
-            json: () =>
-              Promise.resolve([
-                {
-                  model_id: 'local-text-hash-128',
-                  name: 'Local Hash N-Gram Text (128D)',
-                  modality: 'text',
-                  dimensions: 128,
-                  description: 'Local',
-                  available: true,
-                  is_local_lightweight: true,
-                },
-              ]),
-          });
-        }
-        if (url.startsWith('/api/rag/collections/sample-xakugraph-rag-docs')) {
-          return Promise.resolve({
-            ok: true,
-            json: () =>
-              Promise.resolve({
-                collection: SAMPLE_COLLECTION,
-                documents: [
-                  {
-                    doc_id: 'doc-rag-debugging',
-                    title: 'RAG Pipeline Debugging & Read-Only Connectors',
-                    source: 'docs/api/rag.md',
-                    chunk_count: 2,
-                    total_chars: 420,
-                    metadata: { topic: 'RAG' },
-                  },
-                ],
-                chunks: [
-                  {
-                    chunk_id: 'doc-rag-debugging::c0',
-                    doc_id: 'doc-rag-debugging',
-                    doc_title: 'RAG Pipeline Debugging & Read-Only Connectors',
-                    chunk_index: 0,
-                    content: 'XakuGraph connects to ChromaDB and Qdrant in strictly read-only mode.',
-                    char_count: 71,
-                    char_start: 0,
-                    char_end: 71,
-                    metadata: { topic: 'RAG', source: 'docs/api/rag.md' },
-                    embedding_dimension: 128,
-                    embedding_norm: 1.0,
-                    embedding_preview: [0.12, -0.05, 0.09],
-                  },
-                ],
-                total_chunks: 1,
-                offset: 0,
-                limit: 100,
-              }),
-          });
-        }
-        if (url === '/api/rag/sandbox' && init?.method === 'POST') {
-          return Promise.resolve({
-            ok: true,
-            json: () =>
-              Promise.resolve({
-                ...SAMPLE_COLLECTION,
-                id: 'rag-custom1',
-                name: 'Custom RAG Chunk Sandbox',
-                is_sample: false,
-                read_only: false,
-              }),
-          });
-        }
-        if (url === '/api/rag/search' && init?.method === 'POST') {
-          return Promise.resolve({
-            ok: true,
-            json: () =>
-              Promise.resolve({
-                collection_id: 'sample-xakugraph-rag-docs',
-                connector_type: 'local_rag',
-                query: 'How do ChromaDB and Qdrant read-only connectors inspect RAG chunks?',
-                model_id: 'local-text-hash-128',
-                metric: 'cosine_similarity',
-                query_vector_dimension: 128,
-                query_vector_preview: [0.21, -0.08, 0.15, 0.04, -0.11, 0.07],
-                total_candidates: 10,
-                results: [
-                  {
-                    rank: 1,
-                    chunk_id: 'doc-rag-debugging::c0',
-                    doc_id: 'doc-rag-debugging',
-                    doc_title: 'RAG Pipeline Debugging & Read-Only Connectors',
-                    chunk_index: 0,
-                    content:
-                      'XakuGraph connects to ChromaDB and Qdrant in strictly read-only mode.',
-                    score: 0.9125,
-                    cosine_similarity: 0.9125,
-                    euclidean_distance: 0.4183,
-                    dot_product: 0.9125,
-                    metadata: { topic: 'RAG' },
-                  },
-                ],
-              }),
-          });
-        }
-        if (url === '/api/rag/compare' && init?.method === 'POST') {
-          return Promise.resolve({
-            ok: true,
-            json: () =>
-              Promise.resolve({
-                query: 'How do ChromaDB and Qdrant read-only connectors inspect RAG chunks?',
-                run_a: {
-                  label: 'Cosine Similarity',
-                  collection_id: 'sample-xakugraph-rag-docs',
-                  metric: 'cosine_similarity',
-                  results: [
-                    {
-                      rank: 1,
-                      chunk_id: 'doc-rag-debugging::c0',
-                      doc_id: 'doc-rag-debugging',
-                      doc_title: 'RAG Pipeline Debugging & Read-Only Connectors',
-                      chunk_index: 0,
-                      content:
-                        'XakuGraph connects to ChromaDB and Qdrant in strictly read-only mode.',
-                      score: 0.9125,
-                      cosine_similarity: 0.9125,
-                      euclidean_distance: 0.4183,
-                      dot_product: 0.9125,
-                      metadata: { topic: 'RAG' },
-                    },
-                  ],
-                },
-                run_b: {
-                  label: 'Euclidean L2 Distance',
-                  collection_id: 'sample-xakugraph-rag-docs',
-                  metric: 'euclidean_distance',
-                  results: [
-                    {
-                      rank: 1,
-                      chunk_id: 'doc-rag-debugging::c0',
-                      doc_id: 'doc-rag-debugging',
-                      doc_title: 'RAG Pipeline Debugging & Read-Only Connectors',
-                      chunk_index: 0,
-                      content:
-                        'XakuGraph connects to ChromaDB and Qdrant in strictly read-only mode.',
-                      score: 0.4183,
-                      cosine_similarity: 0.9125,
-                      euclidean_distance: 0.4183,
-                      dot_product: 0.9125,
-                      metadata: { topic: 'RAG' },
-                    },
-                    {
-                      rank: 2,
-                      chunk_id: 'doc-chunking::c1',
-                      doc_id: 'doc-chunking',
-                      doc_title: 'Chunk Size & Overlap Tradeoffs',
-                      chunk_index: 1,
-                      content: 'Smaller chunks improve precision while overlap preserves context.',
-                      score: 0.7211,
-                      cosine_similarity: 0.74,
-                      euclidean_distance: 0.7211,
-                      dot_product: 0.74,
-                      metadata: { topic: 'Chunking' },
-                    },
-                  ],
-                },
-                overlap_count: 1,
-                jaccard_overlap: 0.5,
-                comparison_items: [
-                  {
-                    chunk_id: 'doc-rag-debugging::c0',
-                    doc_title: 'RAG Pipeline Debugging & Read-Only Connectors',
-                    chunk_index: 0,
-                    status: 'both',
-                    rank_a: 1,
-                    rank_b: 1,
-                    rank_delta: 0,
-                    score_a: 0.9125,
-                    score_b: 0.4183,
-                  },
-                  {
-                    chunk_id: 'doc-chunking::c1',
-                    doc_title: 'Chunk Size & Overlap Tradeoffs',
-                    chunk_index: 1,
-                    status: 'only_b',
-                    rank_a: null,
-                    rank_b: 2,
-                    rank_delta: null,
-                    score_a: null,
-                    score_b: 0.7211,
-                  },
-                ],
-              }),
-          });
-        }
-        return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
-      })
-    );
+    installMockEngine({
+      listRagConnectors: async () => [
+        {
+          connector_type: 'local_rag',
+          name: 'Local RAG Store',
+          description: 'Built-in',
+          available: true,
+          read_only: true,
+          connection_fields: [],
+        },
+        {
+          connector_type: 'chromadb',
+          name: 'ChromaDB (Read-Only)',
+          description: 'Chroma',
+          available: false,
+          read_only: true,
+          connection_fields: ['path', 'host'],
+          install_hint: 'Use XakuGraph Desktop',
+        },
+      ],
+      listRagCollections: async () => ({ collections: [SAMPLE_COLLECTION], total: 1 }),
+      listEmbeddingModels: async () => [
+        {
+          model_id: 'local-text-hash-128',
+          name: 'Local Hash N-Gram Text (128D)',
+          modality: 'text',
+          dimensions: 128,
+          description: 'Local',
+          available: true,
+          is_local_lightweight: true,
+        },
+      ],
+      inspectRagCollection: async () => ({
+        collection: SAMPLE_COLLECTION,
+        documents: [
+          {
+            doc_id: 'doc-rag-debugging',
+            title: 'RAG Pipeline Debugging & Read-Only Connectors',
+            source: 'docs/architecture/overview.md',
+            chunk_count: 2,
+            total_chars: 420,
+            metadata: { topic: 'RAG' },
+          },
+        ],
+        chunks: [
+          {
+            chunk_id: 'doc-rag-debugging::c0',
+            doc_id: 'doc-rag-debugging',
+            doc_title: 'RAG Pipeline Debugging & Read-Only Connectors',
+            chunk_index: 0,
+            content: 'XakuGraph connects to ChromaDB and Qdrant in strictly read-only mode.',
+            char_count: 71,
+            char_start: 0,
+            char_end: 71,
+            metadata: { topic: 'RAG', source: 'docs/architecture/overview.md' },
+            embedding_dimension: 128,
+            embedding_norm: 1.0,
+            embedding_preview: [0.12, -0.05, 0.09],
+          },
+        ],
+        total_chunks: 1,
+        offset: 0,
+        limit: 100,
+      }),
+      createRagSandbox: async () => ({
+        ...SAMPLE_COLLECTION,
+        id: 'rag-custom1',
+        name: 'Custom RAG Chunk Sandbox',
+        is_sample: false,
+        read_only: false,
+      }),
+      searchRag: async () => ({
+        collection_id: 'sample-xakugraph-rag-docs',
+        query: 'How do ChromaDB and Qdrant read-only connectors inspect RAG chunks?',
+        model_id: 'local-text-hash-128',
+        metric: 'cosine_similarity',
+        query_vector_dimension: 128,
+        query_vector_preview: [0.21, -0.08, 0.15, 0.04, -0.11, 0.07],
+        total_candidates: 10,
+        similarity_basis: 'original_high_dimensional_vectors',
+        results: [
+          {
+            rank: 1,
+            chunk_id: 'doc-rag-debugging::c0',
+            doc_id: 'doc-rag-debugging',
+            doc_title: 'RAG Pipeline Debugging & Read-Only Connectors',
+            chunk_index: 0,
+            content: 'XakuGraph connects to ChromaDB and Qdrant in strictly read-only mode.',
+            score: 0.9125,
+            cosine_similarity: 0.9125,
+            euclidean_distance: 0.4183,
+            dot_product: 0.9125,
+            metadata: { topic: 'RAG' },
+            embedding_preview: [0.12, -0.05, 0.09],
+          },
+        ],
+      }),
+      compareRag: async () => ({
+        query: 'How do ChromaDB and Qdrant read-only connectors inspect RAG chunks?',
+        run_a: {
+          collection_id: 'sample-xakugraph-rag-docs',
+          query: 'How do ChromaDB and Qdrant read-only connectors inspect RAG chunks?',
+          metric: 'cosine_similarity',
+          model_id: 'local-text-hash-128',
+          query_vector_dimension: 128,
+          query_vector_preview: [0.21, -0.08, 0.15, 0.04, -0.11, 0.07],
+          total_candidates: 10,
+          similarity_basis: 'original_high_dimensional_vectors',
+          results: [
+            {
+              rank: 1,
+              chunk_id: 'doc-rag-debugging::c0',
+              doc_id: 'doc-rag-debugging',
+              doc_title: 'RAG Pipeline Debugging & Read-Only Connectors',
+              chunk_index: 0,
+              content: 'XakuGraph connects to ChromaDB and Qdrant in strictly read-only mode.',
+              score: 0.9125,
+              cosine_similarity: 0.9125,
+              euclidean_distance: 0.4183,
+              dot_product: 0.9125,
+              metadata: { topic: 'RAG' },
+              embedding_preview: [0.12, -0.05, 0.09],
+            },
+          ],
+        },
+        run_b: {
+          collection_id: 'sample-xakugraph-rag-docs',
+          query: 'How do ChromaDB and Qdrant read-only connectors inspect RAG chunks?',
+          metric: 'euclidean_distance',
+          model_id: 'local-text-hash-128',
+          query_vector_dimension: 128,
+          query_vector_preview: [0.21, -0.08, 0.15, 0.04, -0.11, 0.07],
+          total_candidates: 10,
+          similarity_basis: 'original_high_dimensional_vectors',
+          results: [
+            {
+              rank: 1,
+              chunk_id: 'doc-rag-debugging::c0',
+              doc_id: 'doc-rag-debugging',
+              doc_title: 'RAG Pipeline Debugging & Read-Only Connectors',
+              chunk_index: 0,
+              content: 'XakuGraph connects to ChromaDB and Qdrant in strictly read-only mode.',
+              score: 0.4183,
+              cosine_similarity: 0.9125,
+              euclidean_distance: 0.4183,
+              dot_product: 0.9125,
+              metadata: { topic: 'RAG' },
+              embedding_preview: [0.12, -0.05, 0.09],
+            },
+            {
+              rank: 2,
+              chunk_id: 'doc-chunking::c1',
+              doc_id: 'doc-chunking',
+              doc_title: 'Chunk Size & Overlap Tradeoffs',
+              chunk_index: 1,
+              content: 'Smaller chunks improve precision while overlap preserves context.',
+              score: 0.7211,
+              cosine_similarity: 0.74,
+              euclidean_distance: 0.7211,
+              dot_product: 0.74,
+              metadata: { topic: 'Chunking' },
+              embedding_preview: [0.1, -0.04, 0.07],
+            },
+          ],
+        },
+        overlap_count: 1,
+        jaccard_overlap: 0.5,
+        comparison_items: [
+          {
+            chunk_id: 'doc-rag-debugging::c0',
+            doc_title: 'RAG Pipeline Debugging & Read-Only Connectors',
+            chunk_index: 0,
+            status: 'both',
+            rank_a: 1,
+            rank_b: 1,
+            rank_delta: 0,
+            score_a: 0.9125,
+            score_b: 0.4183,
+          },
+          {
+            chunk_id: 'doc-chunking::c1',
+            doc_title: 'Chunk Size & Overlap Tradeoffs',
+            chunk_index: 1,
+            status: 'only_b',
+            rank_a: null,
+            rank_b: 2,
+            rank_delta: null,
+            score_a: null,
+            score_b: 0.7211,
+          },
+        ],
+      }),
+    });
+  });
+
+  afterEach(() => {
+    engineManager.resetEngine();
   });
 
   it('displays sample RAG documents, chunks, metadata, and expands vector preview', async () => {

@@ -1,46 +1,42 @@
 import io
 from pathlib import Path
 
-from fastapi.testclient import TestClient
+import pytest
 from PIL import Image
 
-from app.main import app
-
-client = TestClient(app)
+from app.workers.dispatcher import WorkerDispatchError, dispatch_command
 
 
-def _png_bytes(rgb: tuple[int, int, int]) -> bytes:
+def _write_png(path: Path, rgb: tuple[int, int, int]) -> Path:
     img = Image.new("RGB", (32, 32), color=rgb)
     buf = io.BytesIO()
     img.save(buf, format="PNG")
-    return buf.getvalue()
+    path.write_bytes(buf.getvalue())
+    return path
 
 
 def test_list_models_and_reducers(isolated_storage: Path):
-    models_res = client.get("/api/embeddings/models")
-    assert models_res.status_code == 200
-    models = models_res.json()
+    models = dispatch_command("embeddings.models", {})
     modalities = {m["modality"] for m in models}
     assert {"text", "image"}.issubset(modalities)
 
-    reducers_res = client.get("/api/embeddings/reducers")
-    assert reducers_res.status_code == 200
-    methods = {r["method"] for r in reducers_res.json()}
+    reducers = dispatch_command("embeddings.reducers", {})
+    methods = {r["method"] for r in reducers}
     assert methods == {"pca", "tsne", "umap"}
 
 
 def test_sample_space_pca_tsne_filter_and_point_inspection(isolated_storage: Path):
-    spaces_res = client.get("/api/embeddings/spaces")
-    assert spaces_res.status_code == 200
-    assert any(s["id"] == "sample-ai-concepts-embeddings" for s in spaces_res.json()["spaces"])
+    spaces = dispatch_command("embeddings.spaces", {})
+    assert any(s["id"] == "sample-ai-concepts-embeddings" for s in spaces["spaces"])
 
     # PCA 2D
-    pca_2d = client.post(
-        "/api/embeddings/spaces/sample-ai-concepts-embeddings/project",
-        json={"method": "pca", "dimensions": 2, "n_clusters": 3},
+    data_2d = dispatch_command(
+        "embeddings.project",
+        {
+            "space_id": "sample-ai-concepts-embeddings",
+            "payload": {"method": "pca", "dimensions": 2, "n_clusters": 3},
+        },
     )
-    assert pca_2d.status_code == 200
-    data_2d = pca_2d.json()
     assert data_2d["total_points"] == 18
     assert data_2d["filtered_points"] == 18
     assert len(data_2d["clusters"]) == 3
@@ -48,36 +44,38 @@ def test_sample_space_pca_tsne_filter_and_point_inspection(isolated_storage: Pat
     assert data_2d["points"][0]["z"] is None
 
     # PCA 3D
-    pca_3d = client.post(
-        "/api/embeddings/spaces/sample-ai-concepts-embeddings/project",
-        json={"method": "pca", "dimensions": 3, "n_clusters": 3},
-    )
-    assert pca_3d.status_code == 200
-    assert pca_3d.json()["points"][0]["z"] is not None
-
-    # t-SNE 2D with metadata filter
-    tsne_res = client.post(
-        "/api/embeddings/spaces/sample-ai-concepts-embeddings/project",
-        json={
-            "method": "tsne",
-            "dimensions": 2,
-            "n_clusters": 3,
-            "perplexity": 5.0,
-            "filter_key": "category",
-            "filter_value": "RAG",
+    data_3d = dispatch_command(
+        "embeddings.project",
+        {
+            "space_id": "sample-ai-concepts-embeddings",
+            "payload": {"method": "pca", "dimensions": 3, "n_clusters": 3},
         },
     )
-    assert tsne_res.status_code == 200
-    tsne_data = tsne_res.json()
+    assert data_3d["points"][0]["z"] is not None
+
+    # t-SNE 2D with metadata filter
+    tsne_data = dispatch_command(
+        "embeddings.project",
+        {
+            "space_id": "sample-ai-concepts-embeddings",
+            "payload": {
+                "method": "tsne",
+                "dimensions": 2,
+                "n_clusters": 3,
+                "perplexity": 5.0,
+                "filter_key": "category",
+                "filter_value": "RAG",
+            },
+        },
+    )
     assert tsne_data["total_points"] == 18
     assert tsne_data["filtered_points"] == 6
 
     # Point inspection computes exact high-dim nearest neighbors
-    inspect_res = client.get(
-        "/api/embeddings/spaces/sample-ai-concepts-embeddings/points/0?top_k=4"
+    pt = dispatch_command(
+        "embeddings.inspect_point",
+        {"space_id": "sample-ai-concepts-embeddings", "point_index": 0, "top_k": 4},
     )
-    assert inspect_res.status_code == 200
-    pt = inspect_res.json()
     assert pt["original_dimension"] == 128
     assert pt["similarity_basis"] == "original_high_dimensional_vectors"
     assert len(pt["neighbors"]) == 4
@@ -85,39 +83,38 @@ def test_sample_space_pca_tsne_filter_and_point_inspection(isolated_storage: Pat
     assert sims == sorted(sims, reverse=True)
 
 
-def test_create_text_dataset_image_spaces_and_delete(isolated_storage: Path):
-    # Create custom text space
-    text_res = client.post(
-        "/api/embeddings/spaces/text",
-        json={
+def test_create_text_dataset_image_spaces_and_delete(isolated_storage: Path, tmp_path: Path):
+    text_res = dispatch_command(
+        "embeddings.create_text",
+        {
             "name": "Custom Sentences",
             "model_id": "local-text-tfidf-64",
             "items": [
-                {"text": "FastAPI async python backend", "label": "S1", "metadata": {"tag": "web"}},
-                {"text": "Python web API server", "label": "S2", "metadata": {"tag": "web"}},
+                {"text": "Polars columnar worker", "label": "S1", "metadata": {"tag": "data"}},
+                {"text": "Python worker IPC engine", "label": "S2", "metadata": {"tag": "data"}},
                 {"text": "Rust cargo crate math", "label": "S3", "metadata": {"tag": "rust"}},
             ],
         },
     )
-    assert text_res.status_code == 201
-    text_space_id = text_res.json()["id"]
-    assert text_res.json()["dimensions"] == 64
+    text_space_id = text_res["id"]
+    assert text_res["dimensions"] == 64
 
     # Reject image model on text endpoint
-    mismatch_res = client.post(
-        "/api/embeddings/spaces/text",
-        json={
-            "name": "Bad Modality",
-            "model_id": "local-image-descriptor-96",
-            "items": [{"text": "one"}, {"text": "two"}],
-        },
-    )
-    assert mismatch_res.status_code == 400
+    with pytest.raises(WorkerDispatchError) as mismatch_err:
+        dispatch_command(
+            "embeddings.create_text",
+            {
+                "name": "Bad Modality",
+                "model_id": "local-image-descriptor-96",
+                "items": [{"text": "one"}, {"text": "two"}],
+            },
+        )
+    assert mismatch_err.value.status == 400
 
     # Create from built-in Iris dataset
-    ds_res = client.post(
-        "/api/embeddings/spaces/from-dataset",
-        json={
+    ds_res = dispatch_command(
+        "embeddings.create_from_dataset",
+        {
             "dataset_id": "sample-iris-dataset",
             "text_column": "species",
             "metadata_columns": ["species"],
@@ -125,35 +122,40 @@ def test_create_text_dataset_image_spaces_and_delete(isolated_storage: Path):
             "max_rows": 15,
         },
     )
-    assert ds_res.status_code == 201
-    assert ds_res.json()["item_count"] == 15
-    assert ds_res.json()["source_dataset_id"] == "sample-iris-dataset"
+    assert ds_res["item_count"] == 15
+    assert ds_res["source_dataset_id"] == "sample-iris-dataset"
 
-    # Create image embedding space
-    img_res = client.post(
-        "/api/embeddings/spaces/image",
-        files=[
-            ("files", ("red1.png", io.BytesIO(_png_bytes((240, 10, 10))), "image/png")),
-            ("files", ("red2.png", io.BytesIO(_png_bytes((225, 25, 20))), "image/png")),
-            ("files", ("blue.png", io.BytesIO(_png_bytes((10, 20, 240))), "image/png")),
-        ],
-        data={"name": "Color Patches", "model_id": "local-image-descriptor-96"},
+    # Create image embedding space via staged paths
+    p1 = _write_png(tmp_path / "red1.png", (240, 10, 10))
+    p2 = _write_png(tmp_path / "red2.png", (225, 25, 20))
+    p3 = _write_png(tmp_path / "blue.png", (10, 20, 240))
+    img_space = dispatch_command(
+        "embeddings.create_image_files",
+        {
+            "name": "Color Patches",
+            "model_id": "local-image-descriptor-96",
+            "files": [
+                {"file_path": str(p1), "filename": "red1.png"},
+                {"file_path": str(p2), "filename": "red2.png"},
+                {"file_path": str(p3), "filename": "blue.png"},
+            ],
+        },
     )
-    assert img_res.status_code == 201
-    img_space = img_res.json()
     assert img_space["modality"] == "image"
     assert img_space["dimensions"] == 96
 
     # Inspect point 0 (red1) -> nearest neighbor should be point 1 (red2), not blue
-    img_pt = client.get(f"/api/embeddings/spaces/{img_space['id']}/points/0?top_k=2")
-    assert img_pt.status_code == 200
-    assert img_pt.json()["neighbors"][0]["label"] == "red2.png"
+    img_pt = dispatch_command(
+        "embeddings.inspect_point",
+        {"space_id": img_space["id"], "point_index": 0, "top_k": 2},
+    )
+    assert img_pt["neighbors"][0]["label"] == "red2.png"
 
     # Delete user space
-    del_res = client.delete(f"/api/embeddings/spaces/{text_space_id}")
-    assert del_res.status_code == 200
-    assert del_res.json()["deleted"] is True
+    del_res = dispatch_command("embeddings.delete", {"space_id": text_space_id})
+    assert del_res["deleted"] is True
 
     # Sample space protected
-    prot_res = client.delete("/api/embeddings/spaces/sample-ai-concepts-embeddings")
-    assert prot_res.status_code == 403
+    with pytest.raises(WorkerDispatchError) as prot_err:
+        dispatch_command("embeddings.delete", {"space_id": "sample-ai-concepts-embeddings"})
+    assert prot_err.value.status == 403

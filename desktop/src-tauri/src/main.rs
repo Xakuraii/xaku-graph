@@ -4,10 +4,7 @@
 mod backend_manager;
 mod python_worker;
 
-use backend_manager::{
-    ensure_local_backend, runtime_info_snapshot, BackendProcessState, DesktopRuntimeInfo,
-    NativeVectorResult,
-};
+use backend_manager::{resolve_backend_dir, DesktopRuntimeInfo, NativeVectorResult};
 use python_worker::{stage_temp_file_in_dir, PythonWorkerManager, WorkerStatusSnapshot};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -72,13 +69,21 @@ fn get_core_version() -> String {
 }
 
 #[tauri::command]
-fn get_desktop_runtime_info(state: tauri::State<'_, BackendProcessState>) -> DesktopRuntimeInfo {
-    runtime_info_snapshot(state.inner(), None)
-}
-
-#[tauri::command]
-fn ensure_backend_running(state: tauri::State<'_, BackendProcessState>) -> DesktopRuntimeInfo {
-    ensure_local_backend(state.inner())
+fn get_desktop_runtime_info(
+    worker: tauri::State<'_, Arc<PythonWorkerManager>>,
+) -> DesktopRuntimeInfo {
+    let status = worker.status();
+    DesktopRuntimeInfo {
+        core_version: xakugraph_core::version().to_string(),
+        app_version: env!("CARGO_PKG_VERSION").to_string(),
+        platform: std::env::consts::OS.to_string(),
+        worker_running: status.running,
+        worker_pid: status.pid,
+        protocol_version: status.protocol_version,
+        backend_dir: status
+            .backend_dir
+            .or_else(|| resolve_backend_dir().map(|p| p.to_string_lossy().into_owned())),
+    }
 }
 
 #[tauri::command]
@@ -328,7 +333,6 @@ fn main() {
     let worker_mgr = Arc::new(PythonWorkerManager::default());
 
     let app = tauri::Builder::default()
-        .manage(BackendProcessState::default())
         .manage(worker_mgr)
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
@@ -338,8 +342,7 @@ fn main() {
                 let _ = handle.emit("xakugraph://job-progress", payload);
             }));
 
-            // Warm up persistent Python stdio worker in the background without blocking UI startup
-            // and without spawning any mandatory FastAPI HTTP server.
+            // Warm up persistent Python stdio worker in the background without blocking UI startup.
             let bg_mgr = Arc::clone(worker_state.inner());
             std::thread::spawn(move || {
                 let _ = bg_mgr.ensure_started();
@@ -349,7 +352,6 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             get_core_version,
             get_desktop_runtime_info,
-            ensure_backend_running,
             compute_vector_similarity_native,
             native_vector_similarity_full,
             native_vector_inspect,
@@ -366,8 +368,6 @@ fn main() {
 
     app.run(|app_handle, event| {
         if matches!(event, RunEvent::Exit | RunEvent::ExitRequested { .. }) {
-            let backend_state = app_handle.state::<BackendProcessState>();
-            backend_state.stop();
             let worker_state = app_handle.state::<Arc<PythonWorkerManager>>();
             worker_state.stop();
         }

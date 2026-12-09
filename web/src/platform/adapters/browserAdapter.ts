@@ -48,7 +48,6 @@ import {
 } from '../../types/api';
 import { computeClient } from '../../workers/computeClient';
 import { detectPlatformCapabilities } from '../capabilities';
-import { engineManager } from '../engineManager';
 import { browserStorage } from '../storage/browserStorage';
 import {
   PlatformCapabilities,
@@ -75,8 +74,9 @@ export class BrowserProcessingAdapter implements ProcessingEngine {
     });
   }
 
-  async cancelJob(jobId: string): Promise<boolean> {
-    return engineManager.cancelJob(jobId);
+  async cancelJob(_jobId: string): Promise<boolean> {
+    // Cooperative cancellation is handled via the AbortSignal aborted by engineManager.
+    return false;
   }
 
   async getHealth(): Promise<HealthResponse> {

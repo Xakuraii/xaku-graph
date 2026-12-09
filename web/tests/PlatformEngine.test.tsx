@@ -1,23 +1,23 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { browserProcessingAdapter } from '../src/platform/adapters/browserAdapter';
 import { DesktopProcessingAdapter } from '../src/platform/adapters/desktopAdapter';
 import { buildFeatureMatrix, detectPlatformCapabilities } from '../src/platform/capabilities';
 import { engineManager } from '../src/platform/engineManager';
-import { HttpProcessingAdapter } from '../src/platform/adapters/httpAdapter';
 import { ProcessingEngine } from '../src/platform/types';
 
 describe('Platform Engine & Capability Detection', () => {
   afterEach(() => {
     engineManager.registerAdapters({
-      httpAdapter: new HttpProcessingAdapter(),
-      browserAdapter: undefined,
-      desktopAdapter: undefined,
+      browserAdapter: browserProcessingAdapter,
+      desktopAdapter: new DesktopProcessingAdapter(),
     });
     engineManager.resetEngine();
+    delete (window as unknown as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__;
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
 
-  it('builds honest capability matrices for desktop and browser modes', async () => {
+  it('builds honest capability matrices for full desktop vs limited web modes', async () => {
     const desktopCaps = await detectPlatformCapabilities('desktop', {
       rustCoreVersion: '1.0.0',
       pythonWorkerReady: true,
@@ -29,6 +29,7 @@ describe('Platform Engine & Capability Detection', () => {
     const browserFeatures = buildFeatureMatrix('browser');
     expect(browserFeatures.find((f) => f.id === 'vectors_wasm')?.level).toBe('full');
     expect(browserFeatures.find((f) => f.id === 'rag_browser')?.level).toBe('imported_artifact');
+    expect(browserFeatures.find((f) => f.id === 'ml_browser')?.level).toBe('compatible_model');
     expect(browserFeatures.find((f) => f.id === 'datasets_browser')?.alternative).toContain(
       'XakuGraph Desktop'
     );
@@ -68,8 +69,9 @@ describe('Platform Engine & Capability Detection', () => {
     unsubscribe();
   });
 
-  it('falls back to registered browserAdapter when HTTP health probe fails', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Connection refused')));
+  it('resolves directly to browserAdapter outside Tauri desktop with zero HTTP probing', async () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
 
     const mockBrowserEngine = {
       mode: 'browser',
@@ -82,6 +84,7 @@ describe('Platform Engine & Capability Detection', () => {
     engineManager.registerAdapters({ browserAdapter: mockBrowserEngine });
     const resolved = await engineManager.resolveBestEngine();
     expect(resolved.mode).toBe('browser');
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it('routes DesktopProcessingAdapter vectors to native Rust IPC and datasets to python_worker_call', async () => {
@@ -120,12 +123,10 @@ describe('Platform Engine & Capability Detection', () => {
     });
 
     const dsList = await desktop.listDatasets();
-    expect(dsList.total).toBe(0);
+    expect(dsList.datasets).toEqual([]);
     expect(invokeMock).toHaveBeenCalledWith(
       'python_worker_call',
       expect.objectContaining({ method: 'datasets.list' })
     );
-
-    delete (window as unknown as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__;
   });
 });
