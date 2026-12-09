@@ -6,9 +6,15 @@ authors = ["XakuGraph Contributors"]
 description = "Core native computation and mathematical primitives for XakuGraph"
 license = "MIT OR Apache-2.0"
 
+[features]
+default = []
+parallel = ["dep:rayon"]
+
 [dependencies]
+rayon = { version = "1.10", optional = true }
 serde = { version = "1.0", features = ["derive"] }
 thiserror = "2.0"
 
 [dev-dependencies]
 approx = "0.5"
+serde_json = "1.0"
