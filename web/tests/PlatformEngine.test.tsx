@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { DesktopProcessingAdapter } from '../src/platform/adapters/desktopAdapter';
 import { buildFeatureMatrix, detectPlatformCapabilities } from '../src/platform/capabilities';
 import { engineManager } from '../src/platform/engineManager';
 import { HttpProcessingAdapter } from '../src/platform/adapters/httpAdapter';
@@ -81,5 +82,50 @@ describe('Platform Engine & Capability Detection', () => {
     engineManager.registerAdapters({ browserAdapter: mockBrowserEngine });
     const resolved = await engineManager.resolveBestEngine();
     expect(resolved.mode).toBe('browser');
+  });
+
+  it('routes DesktopProcessingAdapter vectors to native Rust IPC and datasets to python_worker_call', async () => {
+    const invokeMock = vi.fn().mockImplementation(async (cmd: string) => {
+      if (cmd === 'native_vector_similarity_full') {
+        return {
+          dimension: 2,
+          cosine_similarity: 0,
+          cosine_distance: 1,
+          euclidean_distance: Math.SQRT2,
+          manhattan_distance: 2,
+          dot_product: 0,
+          angle_degrees: 90,
+          norm_a: 1,
+          norm_b: 1,
+          normalized_a: [1, 0],
+          normalized_b: [0, 1],
+        };
+      }
+      if (cmd === 'python_worker_call') {
+        return { datasets: [], total: 0 };
+      }
+      return null;
+    });
+
+    (window as unknown as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = {
+      invoke: invokeMock,
+    };
+
+    const desktop = new DesktopProcessingAdapter();
+    const sim = await desktop.computeSimilarity({ vector_a: [1, 0], vector_b: [0, 1] });
+    expect(sim.angle_degrees).toBe(90);
+    expect(invokeMock).toHaveBeenCalledWith('native_vector_similarity_full', {
+      vectorA: [1, 0],
+      vectorB: [0, 1],
+    });
+
+    const dsList = await desktop.listDatasets();
+    expect(dsList.total).toBe(0);
+    expect(invokeMock).toHaveBeenCalledWith(
+      'python_worker_call',
+      expect.objectContaining({ method: 'datasets.list' })
+    );
+
+    delete (window as unknown as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__;
   });
 });
