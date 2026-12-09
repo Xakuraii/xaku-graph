@@ -9,9 +9,9 @@ Measured on the local development workstation before and after the dual-platform
 - **Rust / WASM Toolchain:** `rustc 1.100.0`, `xakugraph-core` (`--release --features parallel`), `wasm-bindgen-cli 0.2.130`
 - **Frontend Bundler:** Vite `v5.4.21` (`tsc && vite build`)
 - **Fixtures & Scripts:**
-  - Baseline: [`benchmarks/run_baseline.py`](../../benchmarks/run_baseline.py) -> [`benchmarks/baseline_results.json`](../../benchmarks/baseline_results.json)
-  - Rust Core: `cargo run --release -p xakugraph-core --features parallel --example bench_core` -> [`benchmarks/rust_core_results.json`](../../benchmarks/rust_core_results.json)
-  - Post-Migration: [`benchmarks/run_post_migration.py`](../../benchmarks/run_post_migration.py) -> [`benchmarks/post_migration_results.json`](../../benchmarks/post_migration_results.json)
+  - Original pre-migration baseline (tracked in Git): [`benchmarks/run_baseline.py`](../../benchmarks/run_baseline.py) -> [`benchmarks/baseline_results.json`](../../benchmarks/baseline_results.json)
+  - Rust Core benchmark (regenerated locally, gitignored): `cargo run --release -p xakugraph-core --features parallel --example bench_core` (`benchmarks/rust_core_results.json`)
+  - Post-migration benchmark (regenerated locally, gitignored): [`benchmarks/run_post_migration.py`](../../benchmarks/run_post_migration.py) (`benchmarks/post_migration_results.json`)
 
 ---
 

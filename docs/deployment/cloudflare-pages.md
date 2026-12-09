@@ -36,7 +36,9 @@ Key generated outputs in `web/dist/`:
   - Enforces `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, and strict CSP allowing `'self'`, `'wasm-unsafe-eval'`, and `blob:` Web Workers.
   - Marks hashed `/assets/*` and `/assets/*.wasm` as `immutable` (`max-age=31536000`) with explicit `Content-Type: application/wasm`.
 
-## 4. Platform Limitations (Free-Tier Static Hosting)
+## 4. Platform Limitations & Desktop Upgrade Path
 
 - Zero server-side storage or proxy is deployed; direct external ChromaDB / Qdrant connections require CORS-permissive endpoints or exporting RAG artifacts / using the Desktop edition.
+- Browser ML training is bounded to Logistic Regression, Ridge, and lightweight Random Forest (up to 2,000 rows and 10 steps; Gradient Boosting is Desktop-exclusive).
+- Every browser session displays a **Download Desktop** button in the header and module capability banners linking to [GitHub Releases](https://github.com/Xakuraii/xaku-graph/releases) so users can upgrade to the full Desktop edition at any time.
 - `Cross-Origin-Opener-Policy` / `Cross-Origin-Embedder-Policy` headers are intentionally omitted by default because single-threaded `xakugraph-wasm` does not require `SharedArrayBuffer` and strict COEP would block cross-origin local connections unless configured explicitly.

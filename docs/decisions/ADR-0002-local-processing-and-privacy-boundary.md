@@ -1,7 +1,7 @@
 # ADR-0002: Local Processing and Privacy Boundary
 
 ## Status
-Accepted
+Accepted (Updated by [ADR-0009](ADR-0009-dual-platform-rust-wasm-and-python-worker.md): HTTP loopback replaced by Tauri IPC `stdio_worker` on Desktop and `xakugraph-wasm` on Web)
 
 ## Context
 Data privacy is essential for AI/ML engineers exploring proprietary models, corporate datasets, and production RAG databases.

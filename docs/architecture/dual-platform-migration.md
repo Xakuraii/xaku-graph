@@ -109,9 +109,9 @@ Measured on Windows 11 (`AMD64`, 12 logical CPUs), Python 3.12.10, Polars 2.1.0,
 1. **Shared Processing Interface (`web/src/platform/`):** Abstract all 5 modules behind `ProcessingEngine` + `PlatformCapabilities` + `JobManager`, keeping `apiClient.ts` backward-compatible during incremental migration.
 2. **Rust Core (`crates/xakugraph-core`):** Portable math, stats, correlation, PCA, K-Means, sliding-window chunking, and hash embeddings (`default` features = `wasm32`-compatible; optional `parallel` feature = Rayon for desktop native).
 3. **WASM Engine (`crates/xakugraph-wasm`):** Compiles portable `xakugraph-core` algorithms to `wasm32-unknown-unknown`, invoked from a dedicated Web Worker (`web/src/workers/compute.worker.ts`) via Transferable `ArrayBuffer`s.
-4. **Standalone Browser Engine (`web/src/platform/browser/`):** Full offline browser capability for all 5 modules using `xakugraph-wasm`, IndexedDB + OPFS, RFC4180 CSV/JSON/JSONL, lazy `hyparquet` (Parquet), and lazy `fflate` (`.xlsx`), deployable on Cloudflare Pages free tier with zero backend server.
-5. **Native Desktop Engine (`desktop/src-tauri` + `backend/app/workers/`):** Tauri 2 executes vector math directly in Rust (`xakugraph-core` + Rayon) and spawns a persistent Python NDJSON `stdio_worker` for Polars, Scikit-learn, PyTorch/SentenceTransformers, ChromaDB, and Qdrant — with cooperative cancellation, progress events, crash recovery, and zero mandatory HTTP server.
-6. **Legacy HTTP Compatibility:** FastAPI (`backend/app/main.py`) remains cleanly decoupled as an optional `-LegacyHttp` / `VITE_ENGINE_MODE=http` adapter until all workflows are verified and documented.
+4. **Standalone Browser Engine (`web/src/platform/browser/`):** Full offline browser capability for all 5 modules using `xakugraph-wasm`, IndexedDB + OPFS, RFC4180 CSV/JSON/JSONL, lazy `hyparquet` (Parquet), and lazy `fflate` (`.xlsx`), deployable on Cloudflare Pages free tier with zero backend server, with clear Web limits and a **Download Desktop** CTA.
+5. **Native Desktop Engine (`desktop/src-tauri` + `backend/app/workers/`):** Tauri 2 executes vector math directly in Rust (`xakugraph-core` + Rayon) and spawns a persistent Python NDJSON `stdio_worker` for full Polars, Scikit-learn, PyTorch/SentenceTransformers, ChromaDB, and Qdrant — with cooperative cancellation, progress events, and crash recovery.
+6. **Complete FastAPI HTTP Retirement:** All FastAPI routes (`backend/app/main.py`, `backend/app/api/`), `uvicorn`/`httpx` dependencies, `docs/api/`, and `httpAdapter.ts` have been removed after migrating all 63 backend tests and 44 frontend Vitest tests directly to worker dispatch and `ProcessingEngine` adapters.
 
 ---
 
@@ -125,7 +125,7 @@ Measured on Windows 11 (`AMD64`, 12 logical CPUs), Python 3.12.10, Polars 2.1.0,
 | Phase 3 | `xakugraph-wasm` (`wasm32-unknown-unknown`) & ES Web Worker compute bridge | Completed (`0100fc1`) |
 | Phase 4 | Standalone `browserAdapter`, `hyparquet`/`fflate` parsers, IndexedDB/OPFS storage | Completed (`37ca9c0`) |
 | Phase 5 | Native Rust Tauri vector IPC + persistent Python NDJSON `stdio_worker` | Completed (`63ad339`) |
-| Phase 6 | Decoupled `scripts/{dev,build,check,test}.{ps1,sh}` from mandatory FastAPI | Completed (`26fcab1`) |
+| Phase 6 & Cleanup | Decoupled `scripts/`, then deleted unused FastAPI REST API (`main.py`, `api/`, `httpAdapter.ts`, `docs/api/`) | Completed (`26fcab1`, `e69a277`) |
 | Phase 7 | Lazy Vite module splitting, `PlotlyChart` rAF resize, lazy `scan_parquet`, benchmarks | Completed (`927f604`) |
 | Phase 8 | Cloudflare Pages static web bundle (`_headers`, `_redirects`) & Desktop packaging config | Completed (`a66a544`) |
 | Phase 9 | Final docs alignment, `ADR-0009`, cross-platform verification, & regression sign-off | Completed |

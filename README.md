@@ -20,9 +20,8 @@ XakuGraph is an open-source, local-first interactive visualization studio design
 
 - **Local-First & Private:** Datasets and vector stores are processed locally on the user's device and are never transmitted to external cloud telemetry or upload servers.
 - **Dual-Platform Shared Studio:** One React + TypeScript frontend (`web/`) executes cleanly across both platforms via a typed `ProcessingEngine` abstraction:
-  - **XakuGraph Desktop (Tauri 2):** Combines native multi-threaded Rust computation (`xakugraph-core`) with a persistent Python 3.12 NDJSON `stdio_worker` (zero mandatory HTTP server).
-  - **XakuGraph Web (Static SPA):** Runs portable Rust compiled to WebAssembly (`xakugraph-wasm`) inside Web Workers with browser storage (`IndexedDB` / `OPFS`) and zero server/Python requirements.
-- **Legacy HTTP Fallback:** The FastAPI backend (`backend/app/main.py`) remains available via `-LegacyHttp` / `VITE_ENGINE_MODE=http` for standalone HTTP development.
+  - **XakuGraph Desktop (Tauri 2):** Combines native multi-threaded Rust computation (`xakugraph-core`) with a persistent Python 3.12 NDJSON `stdio_worker` (zero HTTP server), unlocking unrestricted Scikit-Learn training, PyTorch/SentenceTransformers, UMAP, and read-only ChromaDB/Qdrant connectors.
+  - **XakuGraph Web (Static SPA):** Runs portable Rust compiled to WebAssembly (`xakugraph-wasm`) inside Web Workers with browser storage (`IndexedDB` / `OPFS`) and zero server/Python requirements, exposing bounded browser capabilities plus a **Download Desktop** release CTA.
 
 ---
 
@@ -37,14 +36,14 @@ XakuGraph/
 ├── .python-version            # Python 3.12 pinned version
 ├── web/                       # React 18 + Vite + Tailwind + Web Workers + WASM UI (Web & Desktop)
 ├── desktop/                   # Tauri 2 desktop shell + persistent Python stdio worker manager
-├── backend/                   # Python 3.12 services, NDJSON stdio_worker, PyInstaller spec, optional FastAPI
+├── backend/                   # Python 3.12 domain services, NDJSON stdio_worker, PyInstaller spec
 ├── crates/
 │   ├── xakugraph-core/        # Portable Rust math, stats, PCA, K-Means, text kernels (+ parallel Rayon)
 │   └── xakugraph-wasm/        # wasm32-unknown-unknown wasm-bindgen bindings for Web Workers
-├── benchmarks/                # Baseline, Rust parity, and post-migration benchmark runners
-├── scripts/                   # Cross-platform scripts (dev, test, check, build, build-wasm, package-desktop)
+├── benchmarks/                # Benchmark & parity scripts + original baseline_results.json
+├── scripts/                   # Cross-platform scripts (run-only dev, build, build-wasm, package-desktop, test, check)
 ├── tests/                     # Integration and end-to-end test suites
-├── docs/                      # Architecture, deployment, performance benchmarks, API specs, & ADRs
+├── docs/                      # Architecture, deployment, performance benchmarks, & ADRs
 ├── .agent/                    # Context, rules, and workflows for coding agents
 └── data/                      # Local datasets, SQLite metadata, samples, and caches
 ```
@@ -58,18 +57,18 @@ XakuGraph/
 - **Node.js** (v20+ with `npm`)
 - **Rust & Cargo** (>= 1.80, with `wasm32-unknown-unknown` target and `wasm-bindgen-cli 0.2.130` for WASM builds)
 
-### 1. Launch Local Development Studio
-Run the PowerShell launcher in **standalone browser mode** (default), **native desktop mode** (`-Desktop`, no HTTP server required), or **legacy HTTP mode** (`-LegacyHttp`):
+### 1. Build Once & Launch Local Development Studio
+`dev.ps1` and `dev.sh` only run pre-built services and do **not** compile Rust binaries:
 
 ```powershell
-# Standalone Web (browser WASM + Web Worker, no FastAPI)
+# First build Desktop binary + Web distributions + WASM
+./scripts/build.ps1 -Desktop
+
+# Run Tauri Desktop (Vite + pre-built Desktop app with Rust IPC + persistent Python worker)
 ./scripts/dev.ps1
 
-# Tauri Desktop (Rust IPC + persistent Python stdio worker)
-./scripts/dev.ps1 -Desktop
-
-# Legacy FastAPI + Vite HTTP dev mode
-./scripts/dev.ps1 -LegacyHttp
+# Run Standalone Web only (Browser WASM + Web Worker, zero Python)
+./scripts/dev.ps1 -WebOnly
 ```
 
 ### 2. Run All Automated Tests

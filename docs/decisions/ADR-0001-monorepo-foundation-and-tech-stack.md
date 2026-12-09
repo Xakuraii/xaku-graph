@@ -1,7 +1,7 @@
 # ADR-0001: Monorepo Foundation and Technology Stack
 
 ## Status
-Accepted
+Accepted (Updated by [ADR-0009](ADR-0009-dual-platform-rust-wasm-and-python-worker.md): FastAPI HTTP server retired in favor of persistent `stdio_worker` and `xakugraph-wasm`)
 
 ## Context
 XakuGraph is envisioned as a long-lived, high-performance Data & AI Visualization Studio running both in the browser (local web mode) and on the desktop (Windows installer via Tauri 2). We required an architecture that shares code cleanly, minimizes duplication, and enables native performance where justified.
