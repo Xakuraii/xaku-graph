@@ -13,6 +13,18 @@ export default defineConfig({
   worker: {
     format: 'es',
   },
+  build: {
+    chunkSizeWarningLimit: 5200,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'react-vendor': ['react', 'react-dom'],
+          lucide: ['lucide-react'],
+          plotly: ['plotly.js-dist-min'],
+        },
+      },
+    },
+  },
   server: {
     port: 5173,
     strictPort: true,

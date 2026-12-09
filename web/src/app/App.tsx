@@ -1,14 +1,9 @@
 import '../platform/bootstrap';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { Header } from '../components/Header';
 import { JobProgressBar } from '../components/JobProgressBar';
 import { AppLayout, NavModuleId } from '../layouts/AppLayout';
 import { StudioOverview } from '../features/overview/StudioOverview';
-import { DatasetExplorer } from '../features/datasets/DatasetExplorer';
-import { VectorExplorer } from '../features/vectors/VectorExplorer';
-import { EmbeddingExplorer } from '../features/embeddings/EmbeddingExplorer';
-import { RagExplorer } from '../features/rag/RagExplorer';
-import { MlExplorer } from '../features/machine-learning/MlExplorer';
 import { engineManager } from '../platform/engineManager';
 import { ExecutionMode, PlatformCapabilities } from '../platform/types';
 import { apiClient } from '../services/apiClient';
@@ -17,6 +12,36 @@ import {
   isTauriDesktop,
 } from '../services/desktopBridge';
 import { HealthResponse } from '../types/api';
+
+const DatasetExplorer = lazy(() =>
+  import('../features/datasets/DatasetExplorer').then((m) => ({ default: m.DatasetExplorer }))
+);
+const VectorExplorer = lazy(() =>
+  import('../features/vectors/VectorExplorer').then((m) => ({ default: m.VectorExplorer }))
+);
+const EmbeddingExplorer = lazy(() =>
+  import('../features/embeddings/EmbeddingExplorer').then((m) => ({
+    default: m.EmbeddingExplorer,
+  }))
+);
+const RagExplorer = lazy(() =>
+  import('../features/rag/RagExplorer').then((m) => ({ default: m.RagExplorer }))
+);
+const MlExplorer = lazy(() =>
+  import('../features/machine-learning/MlExplorer').then((m) => ({ default: m.MlExplorer }))
+);
+
+const ModuleFallback: React.FC = () => (
+  <div className="p-6 space-y-4 animate-pulse" aria-busy="true">
+    <div className="h-7 w-56 rounded-lg bg-slate-200 dark:bg-slate-800" />
+    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="h-28 rounded-xl bg-slate-200/80 dark:bg-slate-800/70" />
+      <div className="h-28 rounded-xl bg-slate-200/80 dark:bg-slate-800/70" />
+      <div className="h-28 rounded-xl bg-slate-200/80 dark:bg-slate-800/70" />
+    </div>
+    <div className="h-64 rounded-xl bg-slate-200/70 dark:bg-slate-800/50" />
+  </div>
+);
 
 function getInitialTheme(): boolean {
   try {
@@ -148,7 +173,7 @@ export const App: React.FC = () => {
         mobileMenuOpen={mobileMenuOpen}
         onCloseMobileMenu={() => setMobileMenuOpen(false)}
       >
-        {renderModuleContent()}
+        <Suspense fallback={<ModuleFallback />}>{renderModuleContent()}</Suspense>
       </AppLayout>
       <JobProgressBar />
     </div>

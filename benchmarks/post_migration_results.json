@@ -1,0 +1,210 @@
+{
+  "system": {
+    "os": "Windows-11-10.0.26300-SP0",
+    "machine": "AMD64",
+    "cpu_count": 12,
+    "python_version": "3.12.10"
+  },
+  "parquet_query_50k": {
+    "rows": 50000,
+    "cols": 10,
+    "parquet_size_kb": 3048.16,
+    "eager_read_and_query": {
+      "mean_ms": 12.93,
+      "median_ms": 12.687,
+      "min_ms": 9.674,
+      "max_ms": 19.937,
+      "iterations": 7
+    },
+    "lazy_scan_and_query": {
+      "mean_ms": 8.118,
+      "median_ms": 7.912,
+      "min_ms": 7.308,
+      "max_ms": 10.024,
+      "iterations": 7
+    }
+  },
+  "python_worker_lifecycle": {
+    "cold_process_import_ms": {
+      "median_ms": 2579.251,
+      "samples_ms": [
+        2684.355,
+        2463.466,
+        2579.251
+      ]
+    },
+    "worker_spawn_to_ready_ms": 2459.124,
+    "worker_ready_protocol": "1.0",
+    "warm_health_rpc_ms": {
+      "median_ms": 0.132,
+      "mean_ms": 3.16,
+      "min_ms": 0.115
+    },
+    "warm_datasets_sample_rpc_ms": {
+      "median_ms": 2.853,
+      "mean_ms": 3.513,
+      "min_ms": 2.333
+    }
+  },
+  "frontend_bundle": {
+    "js_chunk_count": 14,
+    "main_entry_chunk": {
+      "file": "index-DTgcBTDl.js",
+      "raw_kb": 160.37,
+      "gzip_kb": 48.83
+    },
+    "largest_js_chunks": [
+      {
+        "file": "plotly-CxI5Icov.js",
+        "raw_kb": 4692.92,
+        "gzip_kb": 1438.37
+      },
+      {
+        "file": "index-DTgcBTDl.js",
+        "raw_kb": 160.37,
+        "gzip_kb": 48.83
+      },
+      {
+        "file": "react-vendor-MLW0-wmF.js",
+        "raw_kb": 130.79,
+        "gzip_kb": 42.11
+      },
+      {
+        "file": "src-N7PP34f4.js",
+        "raw_kb": 62.81,
+        "gzip_kb": 19.21
+      },
+      {
+        "file": "DatasetExplorer-DNttfNv_.js",
+        "raw_kb": 51.07,
+        "gzip_kb": 10.93
+      },
+      {
+        "file": "RagExplorer-CjAuMbYO.js",
+        "raw_kb": 50.59,
+        "gzip_kb": 11.06
+      },
+      {
+        "file": "MlExplorer-C8EiN0Aw.js",
+        "raw_kb": 44.48,
+        "gzip_kb": 9.33
+      },
+      {
+        "file": "VectorExplorer-CBW01q1t.js",
+        "raw_kb": 33.82,
+        "gzip_kb": 7.3
+      },
+      {
+        "file": "EmbeddingExplorer-D7BB_dJo.js",
+        "raw_kb": 33.81,
+        "gzip_kb": 8.21
+      },
+      {
+        "file": "lucide-yvpgQF98.js",
+        "raw_kb": 29.84,
+        "gzip_kb": 7.13
+      }
+    ],
+    "wasm_assets": [
+      {
+        "file": "xakugraph_wasm_bg-DQA4p9Qn.wasm",
+        "raw_kb": 236.12,
+        "gzip_kb": 89.19
+      }
+    ],
+    "css_assets": [
+      {
+        "file": "index-Jyiv6ZG2.css",
+        "raw_kb": 35.16,
+        "gzip_kb": 6.6
+      }
+    ],
+    "total_js_raw_kb": 5318.67,
+    "total_js_gzip_kb": 1613.98
+  },
+  "baseline_reference": {
+    "vectors": {
+      "similarity_2k_128d": {
+        "mean_ms": 133.709,
+        "median_ms": 129.267,
+        "min_ms": 127.855,
+        "max_ms": 144.005,
+        "iterations": 3
+      },
+      "search_10k_128d": {
+        "mean_ms": 327.606,
+        "median_ms": 337.178,
+        "min_ms": 281.135,
+        "max_ms": 364.505,
+        "iterations": 3
+      },
+      "search_10k_384d": {
+        "mean_ms": 430.485,
+        "median_ms": 416.686,
+        "min_ms": 385.686,
+        "max_ms": 489.083,
+        "iterations": 3
+      },
+      "pairwise_matrix_200_128d": {
+        "mean_ms": 345.606,
+        "median_ms": 181.143,
+        "min_ms": 166.713,
+        "max_ms": 688.962,
+        "iterations": 3
+      }
+    },
+    "embeddings": {
+      "hash_128_500_texts": {
+        "mean_ms": 83.724,
+        "median_ms": 58.775,
+        "min_ms": 53.366,
+        "max_ms": 182.529,
+        "iterations": 5
+      },
+      "pca_2d_500_128d": {
+        "mean_ms": 21.105,
+        "median_ms": 21.105,
+        "min_ms": 20.053,
+        "max_ms": 22.52,
+        "iterations": 5
+      },
+      "pca_3d_500_128d": {
+        "mean_ms": 23.808,
+        "median_ms": 23.861,
+        "min_ms": 21.784,
+        "max_ms": 26.919,
+        "iterations": 5
+      },
+      "kmeans_5_500_128d": {
+        "mean_ms": 59.398,
+        "median_ms": 7.753,
+        "min_ms": 7.204,
+        "max_ms": 266.384,
+        "iterations": 5
+      }
+    },
+    "rows_50000_correlations_spearman": {
+      "mean_ms": 543.931,
+      "median_ms": 556.639,
+      "min_ms": 454.166,
+      "max_ms": 620.989,
+      "iterations": 3
+    },
+    "frontend_baseline": {
+      "vite_prod_raw_js_kb": 5256.71,
+      "vite_prod_gzip_js_kb": 1598.62,
+      "single_bundle_chunks": 1
+    }
+  },
+  "rust_core_reference": {
+    "similarity_2k_128d_ms": 1.331,
+    "search_10k_128d_ms": 2.735,
+    "search_10k_384d_ms": 4.536,
+    "pairwise_matrix_200_128d_ms": 0.569,
+    "pca_2d_500_128d_ms": 4.052,
+    "kmeans_5_500_128d_ms": 4.186,
+    "correlations_spearman_50k_8cols_ms": 64.251,
+    "numeric_profile_50k_8cols_ms": 16.043,
+    "hash_128_500_texts_ms": 7.094
+  }
+}

@@ -156,3 +156,52 @@ def test_analysis_api_endpoints_on_sample(isolated_storage: Path):
     assert corr_data["method"] == "spearman"
     assert len(corr_data["columns"]) == 4
     assert len(corr_data["matrix"]) == 4
+
+
+def test_query_parquet_lazy_matches_eager_query_rows(tmp_path: Path):
+    df = pl.DataFrame(
+        {
+            "id": [1, 2, 3, 4, 5, 6],
+            "name": ["Alice", "Bob", "Alicia", "Charlie", "David", "Alex"],
+            "category": ["eng", "ops", "eng", "eng", "ops", "sales"],
+            "score": [80.0, 95.0, 70.0, 90.0, 85.0, 88.0],
+        }
+    )
+    parquet_path = tmp_path / "sample.parquet"
+    df.write_parquet(parquet_path)
+
+    eager = DatasetAnalysisService.query_rows(
+        df,
+        "ds-lazy",
+        search="al",
+        filter_col="category",
+        filter_value="eng",
+        sort_by="score",
+        sort_desc=True,
+        offset=0,
+        limit=10,
+    )
+    lazy = DatasetAnalysisService.query_parquet_lazy(
+        parquet_path,
+        "ds-lazy",
+        search="al",
+        filter_col="category",
+        filter_value="eng",
+        sort_by="score",
+        sort_desc=True,
+        offset=0,
+        limit=10,
+    )
+
+    assert lazy == eager
+
+    paginated_eager = DatasetAnalysisService.query_rows(
+        df, "ds-lazy", sort_by="score", sort_desc=True, offset=1, limit=2
+    )
+    paginated_lazy = DatasetAnalysisService.query_parquet_lazy(
+        parquet_path, "ds-lazy", sort_by="score", sort_desc=True, offset=1, limit=2
+    )
+    assert paginated_lazy == paginated_eager
+
+    with pytest.raises(ValueError, match="does not exist"):
+        DatasetAnalysisService.query_parquet_lazy(parquet_path, "ds-lazy", sort_by="missing_col")

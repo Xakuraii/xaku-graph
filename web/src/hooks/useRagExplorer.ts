@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiClient } from '../services/apiClient';
 import {
   CreateRagSandboxRequest,
@@ -80,6 +80,9 @@ export function useRagExplorer() {
     void loadMetadata();
   }, [loadMetadata]);
 
+  const inspectReqRef = useRef(0);
+  const inspectAbortRef = useRef<AbortController | null>(null);
+
   const loadCollectionInspection = useCallback(
     async (
       colId: string,
@@ -87,21 +90,40 @@ export function useRagExplorer() {
       search: string,
       extConfig: ExternalConnectionConfig | null
     ) => {
+      inspectAbortRef.current?.abort();
+      const controller = new AbortController();
+      inspectAbortRef.current = controller;
+      const reqId = ++inspectReqRef.current;
+
       setLoadingInspect(true);
       setError(null);
       try {
         const res = extConfig
-          ? await apiClient.inspectExternalRagCollection(extConfig)
-          : await apiClient.inspectRagCollection(colId, {
-              doc_id: docId || undefined,
-              search: search.trim() || undefined,
-              limit: 100,
-            });
+          ? await apiClient.inspectExternalRagCollection(extConfig, 0, 100, {
+              signal: controller.signal,
+            })
+          : await apiClient.inspectRagCollection(
+              colId,
+              {
+                doc_id: docId || undefined,
+                search: search.trim() || undefined,
+                limit: 100,
+              },
+              { signal: controller.signal }
+            );
+        if (controller.signal.aborted || reqId !== inspectReqRef.current) {
+          return;
+        }
         setInspection(res);
       } catch (err: unknown) {
+        if (controller.signal.aborted || reqId !== inspectReqRef.current) {
+          return;
+        }
         setError(err instanceof Error ? err.message : 'Failed to inspect RAG collection');
       } finally {
-        setLoadingInspect(false);
+        if (reqId === inspectReqRef.current) {
+          setLoadingInspect(false);
+        }
       }
     },
     []

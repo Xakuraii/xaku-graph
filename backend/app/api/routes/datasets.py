@@ -137,9 +137,7 @@ def get_dataset_rows(
 ) -> DatasetRowsResponse:
     """Query paginated, searchable, filterable, and sortable dataset rows."""
     try:
-        _, df = dataset_service.load_dataframe(dataset_id)
-        return DatasetAnalysisService.query_rows(
-            df=df,
+        return dataset_service.query_dataset_rows(
             dataset_id=dataset_id,
             search=search,
             filter_col=filter_col,

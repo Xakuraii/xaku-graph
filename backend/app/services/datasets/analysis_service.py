@@ -1,4 +1,5 @@
 import math
+from pathlib import Path
 from typing import Literal
 
 import numpy as np
@@ -119,6 +120,75 @@ class DatasetAnalysisService:
             offset=clamped_offset,
             limit=clamped_limit,
             columns=df.columns,
+            rows=rows,
+        )
+
+    @staticmethod
+    def query_parquet_lazy(
+        parquet_path: Path,
+        dataset_id: str,
+        search: str | None = None,
+        filter_col: str | None = None,
+        filter_value: str | None = None,
+        sort_by: str | None = None,
+        sort_desc: bool = False,
+        offset: int = 0,
+        limit: int = 50,
+    ) -> DatasetRowsResponse:
+        """Query Parquet dataset rows using lazy predicate and slice pushdown."""
+        lf = pl.scan_parquet(parquet_path)
+        schema = lf.collect_schema()
+        columns = schema.names()
+
+        total_rows = int(lf.select(pl.len()).collect().item())
+        filtered_lf = lf
+
+        if filter_col is not None and filter_col != "":
+            if filter_col not in columns:
+                raise ValueError(f"Filter column '{filter_col}' does not exist in dataset.")
+            if filter_value is not None and filter_value != "":
+                needle = filter_value.strip().lower()
+                filtered_lf = filtered_lf.filter(
+                    pl.col(filter_col)
+                    .cast(pl.Utf8)
+                    .fill_null("")
+                    .str.to_lowercase()
+                    .str.contains(needle, literal=True)
+                )
+
+        if search is not None and search.strip() != "":
+            needle = search.strip().lower()
+            search_expr = pl.any_horizontal(
+                [
+                    pl.col(col)
+                    .cast(pl.Utf8)
+                    .fill_null("")
+                    .str.to_lowercase()
+                    .str.contains(needle, literal=True)
+                    for col in columns
+                ]
+            )
+            filtered_lf = filtered_lf.filter(search_expr)
+
+        filtered_rows = int(filtered_lf.select(pl.len()).collect().item())
+
+        if sort_by is not None and sort_by != "":
+            if sort_by not in columns:
+                raise ValueError(f"Sort column '{sort_by}' does not exist in dataset.")
+            filtered_lf = filtered_lf.sort(sort_by, descending=sort_desc, nulls_last=True)
+
+        clamped_offset = max(0, offset)
+        clamped_limit = max(1, min(limit, 500))
+        page_df = filtered_lf.slice(clamped_offset, clamped_limit).collect()
+        rows = sanitize_row_values(page_df.to_dicts())
+
+        return DatasetRowsResponse(
+            dataset_id=dataset_id,
+            total_rows=total_rows,
+            filtered_rows=filtered_rows,
+            offset=clamped_offset,
+            limit=clamped_limit,
+            columns=columns,
             rows=rows,
         )
 
