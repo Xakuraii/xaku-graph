@@ -2,6 +2,7 @@ import React from 'react';
 import { Activity, ShieldCheck, Cpu, Menu, X } from 'lucide-react';
 import { ThemeToggle } from './ThemeToggle';
 import { HealthResponse } from '../types/api';
+import { ExecutionMode } from '../platform/types';
 
 interface HeaderProps {
   health: HealthResponse | null;
@@ -11,6 +12,7 @@ interface HeaderProps {
   mobileMenuOpen?: boolean;
   onToggleMobileMenu?: () => void;
   onRetryBackend?: () => void;
+  engineMode?: ExecutionMode;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -21,7 +23,20 @@ export const Header: React.FC<HeaderProps> = ({
   mobileMenuOpen = false,
   onToggleMobileMenu,
   onRetryBackend,
+  engineMode,
 }) => {
+  const activeEngineLabel =
+    engineMode === 'browser' ? 'Browser WASM Active' : 'Local Engine Active';
+  const activeCompactLabel = engineMode === 'browser' ? 'WASM' : 'Active';
+  const activeDetailBadge =
+    engineMode === 'browser'
+      ? '(Client WASM)'
+      : engineMode === 'desktop'
+      ? '(Native + Python)'
+      : '(Port: 8000)';
+  const coreLabel =
+    engineMode === 'browser' ? 'xakugraph-wasm v1.0.0' : 'xakugraph-core v1.0.0';
+
   return (
     <header className="h-16 border-b border-slate-200 dark:border-slate-800 bg-white/85 dark:bg-slate-900/75 backdrop-blur-md px-3 sm:px-6 flex items-center justify-between gap-2 sticky top-0 z-30">
       <div className="flex items-center space-x-2.5 sm:space-x-3 min-w-0">
@@ -73,15 +88,15 @@ export const Header: React.FC<HeaderProps> = ({
             {loading
               ? 'Checking Engine...'
               : health?.status === 'healthy'
-              ? 'Local Engine Active'
+              ? activeEngineLabel
               : 'Engine Disconnected'}
           </span>
           <span className="text-slate-700 dark:text-slate-300 font-medium sm:hidden">
-            {loading ? '...' : health?.status === 'healthy' ? 'Active' : 'Offline'}
+            {loading ? '...' : health?.status === 'healthy' ? activeCompactLabel : 'Offline'}
           </span>
           {health && (
             <span className="text-slate-400 dark:text-slate-500 font-mono text-[11px] hidden lg:inline">
-              (Port: 8000)
+              {activeDetailBadge}
             </span>
           )}
           {!loading && health?.status !== 'healthy' && onRetryBackend && (
@@ -104,7 +119,7 @@ export const Header: React.FC<HeaderProps> = ({
         {/* Architecture Crate indicator */}
         <div className="hidden xl:flex items-center space-x-1.5 text-xs text-slate-600 dark:text-slate-300 bg-slate-100/80 dark:bg-slate-800/50 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-800">
           <Cpu className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-          <span>xakugraph-core v1.0.0</span>
+          <span>{coreLabel}</span>
         </div>
 
         <ThemeToggle isDark={isDark} onToggle={onThemeChange} />

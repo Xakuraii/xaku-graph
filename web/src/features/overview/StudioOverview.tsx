@@ -12,17 +12,20 @@ import {
   FileSpreadsheet,
 } from 'lucide-react';
 import { DatasetSummary, HealthResponse } from '../../types/api';
+import { PlatformCapabilities } from '../../platform/types';
 import { NavModuleId } from '../../layouts/AppLayout';
 import { StatusBadge } from '../../components/StatusBadge';
 import { apiClient } from '../../services/apiClient';
 
 interface StudioOverviewProps {
   health: HealthResponse | null;
+  capabilities?: PlatformCapabilities | null;
   onNavigate: (module: NavModuleId) => void;
 }
 
 export const StudioOverview: React.FC<StudioOverviewProps> = ({
   health,
+  capabilities,
   onNavigate,
 }) => {
   const [recentDatasets, setRecentDatasets] = useState<DatasetSummary[]>([]);
@@ -302,13 +305,66 @@ export const StudioOverview: React.FC<StudioOverviewProps> = ({
         </div>
       )}
 
+      {/* Platform Capabilities Matrix */}
+      {capabilities && (
+        <div className="bg-white dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3 shadow-sm dark:shadow-none">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+                Platform Runtime Capabilities
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Mode: <span className="font-mono">{capabilities.mode}</span> · WASM:{' '}
+                {capabilities.wasmSupported ? 'Supported' : 'Unavailable'} · Workers:{' '}
+                {capabilities.workersSupported ? 'Supported' : 'Unavailable'} · Storage:{' '}
+                {capabilities.opfsSupported
+                  ? 'OPFS + IndexedDB'
+                  : capabilities.indexedDbSupported
+                  ? 'IndexedDB'
+                  : 'Native FS'}
+              </p>
+            </div>
+            <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-brand-500/10 text-brand-700 dark:text-brand-400">
+              Max file: {capabilities.maxUploadSizeMb} MB
+            </span>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            {capabilities.features.map((feat) => (
+              <div
+                key={feat.id}
+                className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 p-3 space-y-1"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-slate-900 dark:text-white truncate">
+                    {feat.label}
+                  </span>
+                  <span className="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 shrink-0">
+                    {feat.level.replace('_', ' ')}
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-600 dark:text-slate-400">{feat.reason}</p>
+                {feat.alternative && (
+                  <p className="text-[11px] text-amber-700 dark:text-amber-400">
+                    {feat.alternative}
+                  </p>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Engine Status & System Info */}
       {health && (
         <div className="bg-white dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded-xl p-4 text-xs text-slate-600 dark:text-slate-400 flex flex-col sm:flex-row sm:items-center justify-between gap-2 shadow-sm dark:shadow-none">
           <div className="flex items-center space-x-2">
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
             <span className="font-medium text-slate-800 dark:text-slate-300">
-              FastAPI Processing Engine Online:
+              {capabilities?.mode === 'browser'
+                ? 'Browser WASM Processing Engine Online:'
+                : capabilities?.mode === 'desktop'
+                ? 'Native Rust + Python Worker Online:'
+                : 'FastAPI Processing Engine Online:'}
             </span>
             <span className="font-mono text-slate-600 dark:text-slate-400">
               {health.system_info.python_version.split(' ')[0]} on {health.system_info.platform}

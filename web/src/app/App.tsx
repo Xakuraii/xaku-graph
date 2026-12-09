@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Header } from '../components/Header';
+import { JobProgressBar } from '../components/JobProgressBar';
 import { AppLayout, NavModuleId } from '../layouts/AppLayout';
 import { StudioOverview } from '../features/overview/StudioOverview';
 import { DatasetExplorer } from '../features/datasets/DatasetExplorer';
@@ -7,6 +8,8 @@ import { VectorExplorer } from '../features/vectors/VectorExplorer';
 import { EmbeddingExplorer } from '../features/embeddings/EmbeddingExplorer';
 import { RagExplorer } from '../features/rag/RagExplorer';
 import { MlExplorer } from '../features/machine-learning/MlExplorer';
+import { engineManager } from '../platform/engineManager';
+import { ExecutionMode, PlatformCapabilities } from '../platform/types';
 import { apiClient } from '../services/apiClient';
 import {
   ensureDesktopBackendRunning,
@@ -30,7 +33,15 @@ export const App: React.FC = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [loadingHealth, setLoadingHealth] = useState<boolean>(true);
+  const [engineMode, setEngineMode] = useState<ExecutionMode>(() => engineManager.getEngine().mode);
+  const [capabilities, setCapabilities] = useState<PlatformCapabilities | null>(null);
   const [isDark, setIsDark] = useState<boolean>(getInitialTheme);
+
+  useEffect(() => {
+    return engineManager.subscribeEngine((engine) => {
+      setEngineMode(engine.mode);
+    });
+  }, []);
 
   useEffect(() => {
     if (isDark) {
@@ -42,8 +53,14 @@ export const App: React.FC = () => {
 
   const checkHealth = useCallback(async () => {
     try {
-      const data = await apiClient.getHealth();
+      const resolvedEngine = await engineManager.resolveBestEngine();
+      setEngineMode(resolvedEngine.mode);
+      const [data, caps] = await Promise.all([
+        resolvedEngine.getHealth(),
+        resolvedEngine.getCapabilities().catch(() => null),
+      ]);
       setHealth(data);
+      if (caps) setCapabilities(caps);
     } catch {
       if (isTauriDesktop()) {
         try {
@@ -88,6 +105,7 @@ export const App: React.FC = () => {
         return (
           <StudioOverview
             health={health}
+            capabilities={capabilities}
             onNavigate={(mod) => setActiveModule(mod)}
           />
         );
@@ -121,6 +139,7 @@ export const App: React.FC = () => {
         mobileMenuOpen={mobileMenuOpen}
         onToggleMobileMenu={() => setMobileMenuOpen((prev) => !prev)}
         onRetryBackend={isTauriDesktop() ? handleRetryBackend : undefined}
+        engineMode={engineMode}
       />
       <AppLayout
         activeModule={activeModule}
@@ -130,6 +149,7 @@ export const App: React.FC = () => {
       >
         {renderModuleContent()}
       </AppLayout>
+      <JobProgressBar />
     </div>
   );
 };
