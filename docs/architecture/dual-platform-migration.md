@@ -112,3 +112,22 @@ Measured on Windows 11 (`AMD64`, 12 logical CPUs), Python 3.12.10, Polars 2.1.0,
 4. **Standalone Browser Engine (`web/src/platform/browser/`):** Full offline browser capability for all 5 modules using `xakugraph-wasm`, IndexedDB + OPFS, RFC4180 CSV/JSON/JSONL, lazy `hyparquet` (Parquet), and lazy `fflate` (`.xlsx`), deployable on Cloudflare Pages free tier with zero backend server.
 5. **Native Desktop Engine (`desktop/src-tauri` + `backend/app/workers/`):** Tauri 2 executes vector math directly in Rust (`xakugraph-core` + Rayon) and spawns a persistent Python NDJSON `stdio_worker` for Polars, Scikit-learn, PyTorch/SentenceTransformers, ChromaDB, and Qdrant — with cooperative cancellation, progress events, crash recovery, and zero mandatory HTTP server.
 6. **Legacy HTTP Compatibility:** FastAPI (`backend/app/main.py`) remains cleanly decoupled as an optional `-LegacyHttp` / `VITE_ENGINE_MODE=http` adapter until all workflows are verified and documented.
+
+---
+
+## 5. Migration Completion Status (Phases 0–9)
+
+| Phase | Scope | Commit / Outcome |
+|---|---|---|
+| Stage 0A & 0B | Updated logo/icons, baseline audit, and `benchmarks/baseline_results.json` | Completed (`ceda69f`, `e3fd706`) |
+| Phase 1 | Shared `ProcessingEngine`, `PlatformCapabilities`, `EngineManager`, and `httpAdapter` | Completed (`cfe8f9d`) |
+| Phase 2 | Expanded `xakugraph-core` (`parallel` optional) & Python parity suite | Completed (`c959a00`) |
+| Phase 3 | `xakugraph-wasm` (`wasm32-unknown-unknown`) & ES Web Worker compute bridge | Completed (`0100fc1`) |
+| Phase 4 | Standalone `browserAdapter`, `hyparquet`/`fflate` parsers, IndexedDB/OPFS storage | Completed (`37ca9c0`) |
+| Phase 5 | Native Rust Tauri vector IPC + persistent Python NDJSON `stdio_worker` | Completed (`63ad339`) |
+| Phase 6 | Decoupled `scripts/{dev,build,check,test}.{ps1,sh}` from mandatory FastAPI | Completed (`26fcab1`) |
+| Phase 7 | Lazy Vite module splitting, `PlotlyChart` rAF resize, lazy `scan_parquet`, benchmarks | Completed (`927f604`) |
+| Phase 8 | Cloudflare Pages static web bundle (`_headers`, `_redirects`) & Desktop packaging config | Completed (`a66a544`) |
+| Phase 9 | Final docs alignment, `ADR-0009`, cross-platform verification, & regression sign-off | Completed |
+
+See [`docs/performance/benchmarks.md`](../performance/benchmarks.md), [`docs/deployment/cloudflare-pages.md`](../deployment/cloudflare-pages.md), and [`docs/deployment/desktop-packaging.md`](../deployment/desktop-packaging.md) for measured performance comparisons and operational guides.

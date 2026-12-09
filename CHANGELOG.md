@@ -2,6 +2,21 @@
 
 All notable changes to XakuGraph will be documented in this file.
 
+## [Unreleased] - Dual-Platform Migration (Desktop Native + Standalone Static Web)
+
+### Added
+- **Unified Processing Abstraction (`web/src/platform/`):** Platform-independent `ProcessingEngine` contract, capability classification (`PlatformCapabilities`), `EngineManager`, `JobProgressBar`, and shared cancellation (`AbortController`) across all 5 modules.
+- **Expanded Rust Core (`crates/xakugraph-core/`):** Portable implementations of vector inspection/ranking/pairwise matrices, numeric profiling, Pearson & tied Spearman correlation matrices, dual-Gram + block-subspace PCA (`subspace_eigen_top_k`), K-Means clustering, sliding-window text chunking, and 128D FNV-1a hash n-gram embeddings with optional `parallel` (Rayon) desktop acceleration and Python numerical parity suite (`benchmarks/verify_rust_parity.py`).
+- **WebAssembly Engine (`crates/xakugraph-wasm/` & `web/src/workers/`):** `wasm-bindgen` crate compiled to `wasm32-unknown-unknown` (`xakugraph_wasm_bg.wasm`), build scripts (`scripts/build-wasm.{ps1,sh}`), and ES Web Worker (`compute.worker.ts`) with transferable buffers and JavaScript fallback math.
+- **Standalone Browser Engine (`web/src/platform/browser/` & `storage/`):** Client-side processing across all 5 studio modules using `xakugraph-wasm`, RFC4180 CSV/JSON/JSONL, `hyparquet` (`.parquet`), `fflate` (`.xlsx`), Canvas image descriptor encoding, IndexedDB (`xakugraph_local_v1`) + OPFS storage with quota reporting, and `xakugraph-project/v1` project export/import — zero FastAPI or server DB required.
+- **Desktop Native Rust + Persistent Python Worker (`desktop/src-tauri/` & `backend/app/workers/`):** Direct native Rust vector Tauri IPC commands (`compute_vector_similarity`, `inspect_vector`, `rank_vector_neighbors`, `compute_pairwise_vector_matrix`), `PythonWorkerManager` spawning persistent NDJSON `stdio_worker` (`protocol_version: "1.0"`, cooperative cancellation, progress events, crash recovery/restart, temp-file staging), and `desktopAdapter.ts` routing without mandatory `uvicorn`.
+- **Cloudflare Pages & Windows Packaging (`web/public/_headers`, `_redirects`, `backend/xakugraph_worker.spec`, `scripts/package-desktop.ps1`, CI workflows):** Standalone web build mode (`npm run build:web`), externalized CSP-clean `theme-init.js`, PyInstaller sidecar freezing spec, Tauri `tauri.package.conf.json` NSIS/MSI overlay, and deployment guides (`docs/deployment/`, `docs/performance/benchmarks.md`, `ADR-0009`).
+
+### Changed
+- Regenerated desktop icons (`desktop/src-tauri/icons/`) and web logo assets (`web/public/XakuGraph.{png,svg}`) from the updated `1024x1024` brand logo.
+- Added route-level `React.lazy` + `Suspense` code splitting in `web/src/app/App.tsx`, Vite `manualChunks` (`react-vendor`, `lucide`, `plotly`), `requestAnimationFrame` resize throttling in `PlotlyChart.tsx`, and lazy `pl.scan_parquet` pushdown (`DatasetAnalysisService.query_parquet_lazy`).
+- Decoupled developer scripts (`scripts/{dev,build,check,test}.{ps1,sh}`) so standalone browser mode (`default`), native desktop (`-Desktop`), and optional legacy HTTP (`-LegacyHttp`) operate cleanly.
+
 ## [1.0.0] - Stable Release
 
 ### Changed

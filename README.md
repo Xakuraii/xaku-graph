@@ -18,9 +18,11 @@ XakuGraph is an open-source, local-first interactive visualization studio design
 
 ## Architectural Principles
 
-- **Local-First & Private:** Datasets and vector stores are never sent to external servers or telemetry.
-- **Shared Engine:** A unified Python 3.12 engine (FastAPI, Polars, Scikit-learn) and native Rust core (`xakugraph-core`) power both the web and desktop applications.
-- **Cross-Platform:** Runs as a responsive local web application or a native Windows desktop app via Tauri 2.
+- **Local-First & Private:** Datasets and vector stores are processed locally on the user's device and are never transmitted to external cloud telemetry or upload servers.
+- **Dual-Platform Shared Studio:** One React + TypeScript frontend (`web/`) executes cleanly across both platforms via a typed `ProcessingEngine` abstraction:
+  - **XakuGraph Desktop (Tauri 2):** Combines native multi-threaded Rust computation (`xakugraph-core`) with a persistent Python 3.12 NDJSON `stdio_worker` (zero mandatory HTTP server).
+  - **XakuGraph Web (Static SPA):** Runs portable Rust compiled to WebAssembly (`xakugraph-wasm`) inside Web Workers with browser storage (`IndexedDB` / `OPFS`) and zero server/Python requirements.
+- **Legacy HTTP Fallback:** The FastAPI backend (`backend/app/main.py`) remains available via `-LegacyHttp` / `VITE_ENGINE_MODE=http` for standalone HTTP development.
 
 ---
 
@@ -30,18 +32,21 @@ XakuGraph is an open-source, local-first interactive visualization studio design
 XakuGraph/
 ├── AGENTS.md                  # Permanent AI & engineering agent instructions
 ├── README.md                  # Project overview & quick start
-├── Cargo.toml                 # Cargo workspace configuration
+├── CHANGELOG.md               # Release & migration history
+├── Cargo.toml                 # Cargo workspace (xakugraph-core, xakugraph-wasm, xakugraph-desktop)
 ├── .python-version            # Python 3.12 pinned version
-├── web/                       # React 18 + Vite + Tailwind CSS frontend
-├── desktop/                   # Tauri 2 Windows desktop shell
-├── backend/                   # FastAPI + Polars + Scikit-learn backend engine
-├── crates/                    # Native Rust crates
-│   └── xakugraph-core/        # Native mathematical and vector primitives
-├── scripts/                   # Developer automation scripts (PowerShell & Bash)
+├── web/                       # React 18 + Vite + Tailwind + Web Workers + WASM UI (Web & Desktop)
+├── desktop/                   # Tauri 2 desktop shell + persistent Python stdio worker manager
+├── backend/                   # Python 3.12 services, NDJSON stdio_worker, PyInstaller spec, optional FastAPI
+├── crates/
+│   ├── xakugraph-core/        # Portable Rust math, stats, PCA, K-Means, text kernels (+ parallel Rayon)
+│   └── xakugraph-wasm/        # wasm32-unknown-unknown wasm-bindgen bindings for Web Workers
+├── benchmarks/                # Baseline, Rust parity, and post-migration benchmark runners
+├── scripts/                   # Cross-platform scripts (dev, test, check, build, build-wasm, package-desktop)
 ├── tests/                     # Integration and end-to-end test suites
-├── docs/                      # Architecture, ADRs, and API documentation
+├── docs/                      # Architecture, deployment, performance benchmarks, API specs, & ADRs
 ├── .agent/                    # Context, rules, and workflows for coding agents
-└── data/                      # Local datasets, samples, and cache
+└── data/                      # Local datasets, SQLite metadata, samples, and caches
 ```
 
 ---
@@ -49,43 +54,52 @@ XakuGraph/
 ## Quick Start (Windows PowerShell)
 
 ### Prerequisites
-- **Python 3.12** (managed with `uv` recommended)
+- **Python 3.12** (managed with `uv` recommended — required for desktop/backend development)
 - **Node.js** (v20+ with `npm`)
-- **Rust & Cargo** (>= 1.80)
+- **Rust & Cargo** (>= 1.80, with `wasm32-unknown-unknown` target and `wasm-bindgen-cli 0.2.130` for WASM builds)
 
 ### 1. Launch Local Development Studio
-Run the automated PowerShell launcher. It verifies prerequisites, sets up virtual environments, installs dependencies, and boots the FastAPI backend, Vite frontend, and Tauri desktop window concurrently (pass `-WebOnly` to skip launching the desktop window):
+Run the PowerShell launcher in **standalone browser mode** (default), **native desktop mode** (`-Desktop`, no HTTP server required), or **legacy HTTP mode** (`-LegacyHttp`):
 
 ```powershell
+# Standalone Web (browser WASM + Web Worker, no FastAPI)
 ./scripts/dev.ps1
-```
 
-Once running, access:
-- **Desktop App:** Native XakuGraph window (Tauri 2)
-- **Web Studio:** [http://localhost:5173](http://localhost:5173)
-- **Backend API:** [http://127.0.0.1:8000](http://127.0.0.1:8000)
-- **Interactive OpenAPI Docs:** [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
+# Tauri Desktop (Rust IPC + persistent Python stdio worker)
+./scripts/dev.ps1 -Desktop
+
+# Legacy FastAPI + Vite HTTP dev mode
+./scripts/dev.ps1 -LegacyHttp
+```
 
 ### 2. Run All Automated Tests
 ```powershell
 ./scripts/test.ps1
 ```
-Runs Rust core tests, backend pytest suite, and frontend Vitest suite.
+Runs `xakugraph-core` (portable & `parallel`), `xakugraph-wasm`, `xakugraph-desktop`, backend `pytest`, and frontend Vitest suites.
 
 ### 3. Run Quality & Lint Checks
 ```powershell
 ./scripts/check.ps1
 ```
-Runs Ruff lint & format checks, TypeScript compilation checks (`tsc --noEmit`), and Rust compiler checks.
+Runs Ruff lint & format checks, TypeScript typecheck (`tsc --noEmit`), `cargo fmt --check`, and `wasm32-unknown-unknown` compile verification.
 
-### 4. Build Production Distributions
+### 4. Build WASM, Web Static Bundle, & Desktop Release
 ```powershell
+# Build portable Rust -> WebAssembly artifacts into web/src/wasm/pkg/
+./scripts/build-wasm.ps1
+
+# Build standalone static web bundle (web/dist/) + Python checks
 ./scripts/build.ps1
-```
-To build the Tauri desktop installer on Windows, pass `-Desktop`:
-```powershell
+
+# Include Tauri release binary build
 ./scripts/build.ps1 -Desktop
+
+# Package Windows NSIS/MSI installers with frozen PyInstaller worker (requires tauri-cli & pyinstaller)
+./scripts/package-desktop.ps1
 ```
+
+See [Cloudflare Pages Deployment Guide](docs/deployment/cloudflare-pages.md), [Desktop Packaging Guide](docs/deployment/desktop-packaging.md), and [Benchmarks](docs/performance/benchmarks.md) for full details.
 
 ---
 
