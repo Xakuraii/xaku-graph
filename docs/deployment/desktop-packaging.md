@@ -24,12 +24,14 @@ End users running generated Setup or Portable editions do **not** need Python, N
 Use one authoritative version across all manifests (`Cargo.toml` crates, `desktop/src-tauri/tauri.conf.json`, `web/package.json`, `backend/pyproject.toml`, and `backend/app/core/config.py`):
 
 ```powershell
-# Produces verified release artifacts inside dist/v1.0.0/
+# Fast Windows dist build -> dist/v1.0.0/ (skips re-running full tests & redundant web rebuilds)
 .\scripts\release.ps1 -Version "1.0.0"
 
-# Rebuild the same version intentionally (never overwrites dist/v1.0.0/ silently without -Force)
-.\scripts\release.ps1 -Version "1.0.0" -Force
+# Run lint/test suites before packaging, or rebuild an existing version intentionally
+.\scripts\release.ps1 -Version "1.0.0" -Force -WithTests
 ```
+
+Optional switches: `-Force` (replace existing `dist/v<Version>/`), `-WithTests` (run `check.ps1` + `test.ps1` first), `-RebuildWasm` (recompile `xakugraph-wasm`), `-Clean` (pass `--clean` to PyInstaller).
 
 Generated artifacts in `dist/v<Version>/`:
 - `XakuGraph_<Version>_x64_Setup.exe` — NSIS current-user Windows Setup installer (no MSI distributed)
@@ -67,6 +69,7 @@ Both editions bundle core data/ML functionality (`Polars`, `PyArrow`, `NumPy`, `
 
 ---
 
-## 5. GitHub Actions CI Release Pipeline
+## 5. Manual GitHub Releases & Web CI Separation
 
-[`.github/workflows/release-desktop.yml`](../../.github/workflows/release-desktop.yml) executes `./scripts/release.ps1` cleanly on `windows-latest` for manual `workflow_dispatch` runs or authorized `v*` tag pushes, keeping Cloudflare Pages web builds (`deploy-web.yml`) completely independent.
+- **Desktop Releases (Manual Upload):** Desktop Setup and Portable artifacts are built locally via `.\scripts\release.ps1 -Version "<X.Y.Z>"` into `dist/v<X.Y.Z>/` and uploaded manually to GitHub Releases.
+- **Automated CI & Web Builds:** [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) validates Rust, Python, Windows Tauri Desktop tests, and Frontend builds on pushes/PRs, while [`.github/workflows/deploy-web.yml`](../../.github/workflows/deploy-web.yml) remains independent for static Cloudflare Pages deployment (`web/dist/`).
