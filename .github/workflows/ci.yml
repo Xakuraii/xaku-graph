@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: [ main, master, develop ]
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   rust-check:
     name: Rust Core & WASM (Format & Test)
@@ -16,6 +20,7 @@ jobs:
         with:
           components: rustfmt
           targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
       - name: Check formatting
         run: cargo fmt --check
       - name: Test xakugraph-core (portable)
@@ -37,12 +42,23 @@ jobs:
           node-version: "20"
           cache: 'npm'
           cache-dependency-path: web/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - uses: dtolnay/rust-toolchain@stable
-      - name: Build web dist for Tauri asset embedding
+      - uses: Swatinem/rust-cache@v2
+      - name: Setup Python worker virtualenv for Tauri tests
+        shell: pwsh
+        run: |
+          pip install uv
+          cd backend
+          uv venv --python 3.12 .venv
+          uv pip install -e .
+      - name: Build desktop web dist for Tauri asset embedding
         run: |
           cd web
           npm ci
-          npm run build
+          npm run build:desktop
       - name: Test xakugraph-desktop
         run: cargo test -p xakugraph-desktop
 
@@ -86,8 +102,8 @@ jobs:
         run: cd web && npm run lint
       - name: Vitest Tests
         run: cd web && npm test
-      - name: Build Standard & Standalone Web Bundles
+      - name: Build Desktop & Standalone Web Bundles
         run: |
           cd web
-          npm run build
+          npm run build:desktop
           npm run build:web

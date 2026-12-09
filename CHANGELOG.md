@@ -13,7 +13,7 @@ All notable changes to XakuGraph will be documented in this file.
 - **Windows Production Distribution (`scripts/release.ps1`, `scripts/package-desktop.ps1`, `backend/xakugraph_worker.spec`, `desktop/src-tauri/`):**
   - Switched PyInstaller bundling to reliable one-directory (`onedir`) worker packaging under `runtime/`, eliminating temp `_MEI` extraction overhead.
   - Added explicit `Portable` vs. `Installed` storage isolation in Rust (`python_worker.rs`) and Python (`config.py`) so Portable archives persist `./data/` beside `XakuGraph.exe` (with isolated fallback on read-only paths), while Setup installs persist under `%APPDATA%\com.xakugraph.studio\data\` across upgrades/uninstalls.
-  - Added unified SemVer release orchestrator [`scripts/release.ps1`](scripts/release.ps1) generating `dist/v<Version>/XakuGraph_<Version>_x64_Setup.exe`, `XakuGraph_<Version>_x64_Portable.zip`, and verified `SHA256SUMS.txt` (NSIS Setup only, no MSI), synced with [`.github/workflows/release-desktop.yml`](.github/workflows/release-desktop.yml).
+  - Added streamlined SemVer release builder [`scripts/release.ps1`](scripts/release.ps1) generating `dist/v<Version>/XakuGraph_<Version>_x64_Setup.exe`, `XakuGraph_<Version>_x64_Portable.zip`, and verified `SHA256SUMS.txt` (NSIS Setup only, no MSI) for manual GitHub Release uploads.
 - **Cloudflare Pages & Static Web Landing (`web/src/landing/`, `web/public/_headers`, `_redirects`):** Route-split web entry (`/`, `/download`, `/app/*`) with desktop bypass directly into `WorkspaceApp`, standalone web build mode (`npm run build:web`), desktop tree-shaking build mode (`vite build --mode desktop`), and deployment documentation (`docs/deployment/`).
 
 ### Changed & Removed
