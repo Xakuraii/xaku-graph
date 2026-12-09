@@ -93,3 +93,28 @@ def test_addons_install_runs_and_handles_cancellation(
     assert res.pack.installed is True
     assert res.pack.disk_size_label == "842 MB installed"
     assert len(progress_stages) == 2
+
+
+def test_ensure_addons_path_registered_activates_without_shadowing_core(
+    isolated_storage: Path, monkeypatch: pytest.MonkeyPatch
+):
+    import importlib
+    import sys
+
+    addons_dir = addon_mod.get_addons_target_dir()
+    addons_dir.mkdir(parents=True, exist_ok=True)
+    probe_pkg = addons_dir / "xaku_probe_addon_mod"
+    probe_pkg.mkdir(parents=True, exist_ok=True)
+    (probe_pkg / "__init__.py").write_text("VALUE = 42\n", encoding="utf-8")
+
+    monkeypatch.setattr(sys, "path", list(sys.path))
+    monkeypatch.delitem(sys.modules, "xaku_probe_addon_mod", raising=False)
+
+    assert importlib.util.find_spec("xaku_probe_addon_mod") is None
+    registered = addon_mod.ensure_addons_path_registered()
+    assert registered == addons_dir.resolve()
+    # Add-ons dir must be appended after bundled/venv core libraries, never at index 0.
+    assert sys.path[0] != str(registered)
+    assert importlib.util.find_spec("xaku_probe_addon_mod") is not None
+    loaded = importlib.import_module("xaku_probe_addon_mod")
+    assert loaded.VALUE == 42

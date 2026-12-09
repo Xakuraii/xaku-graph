@@ -338,14 +338,14 @@ export class DesktopProcessingAdapter implements ProcessingEngine {
     payload: CreateTextEmbeddingSpaceRequest,
     options?: ProcessingOptions
   ): Promise<EmbeddingSpaceSummary> {
-    return workerCall('embeddings.create_text', { ...payload }, options);
+    return workerCall('embeddings.create_text', { ...payload }, options, 300_000);
   }
 
   createEmbeddingSpaceFromDataset(
     payload: CreateDatasetEmbeddingSpaceRequest,
     options?: ProcessingOptions
   ): Promise<EmbeddingSpaceSummary> {
-    return workerCall('embeddings.create_from_dataset', { ...payload }, options);
+    return workerCall('embeddings.create_from_dataset', { ...payload }, options, 300_000);
   }
 
   async createImageEmbeddingSpace(
@@ -369,7 +369,8 @@ export class DesktopProcessingAdapter implements ProcessingEngine {
     return workerCall(
       'embeddings.create_image_files',
       { name, model_id: modelId, files: stagedFiles, cleanup_staged: true },
-      options
+      options,
+      300_000
     );
   }
 
@@ -385,7 +386,7 @@ export class DesktopProcessingAdapter implements ProcessingEngine {
     payload: ProjectionRequest,
     options?: ProcessingOptions
   ): Promise<ProjectionResponse> {
-    return workerCall('embeddings.project', { space_id: spaceId, payload }, options);
+    return workerCall('embeddings.project', { space_id: spaceId, payload }, options, 300_000);
   }
 
   inspectEmbeddingPoint(
@@ -438,7 +439,7 @@ export class DesktopProcessingAdapter implements ProcessingEngine {
     payload: CreateRagSandboxRequest,
     options?: ProcessingOptions
   ): Promise<RagCollectionSummary> {
-    return workerCall('rag.create_sandbox', { ...payload }, options);
+    return workerCall('rag.create_sandbox', { ...payload }, options, 300_000);
   }
 
   deleteRagSandbox(collectionId: string, options?: ProcessingOptions): Promise<RagDeleteResponse> {

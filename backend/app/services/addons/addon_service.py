@@ -4,6 +4,7 @@ import importlib
 import importlib.metadata
 import importlib.util
 import shutil
+import site
 import subprocess
 import sys
 import threading
@@ -105,9 +106,22 @@ def get_addons_target_dir() -> Path:
 
 def ensure_addons_path_registered() -> Path:
     target = get_addons_target_dir()
-    target_str = str(target)
-    if target.is_dir() and target_str not in sys.path:
-        sys.path.insert(0, target_str)
+    if target.is_dir():
+        target_str = str(target)
+        already_present = False
+        for entry in sys.path:
+            if not entry:
+                continue
+            try:
+                if Path(entry).resolve() == target:
+                    already_present = True
+                    break
+            except OSError:
+                continue
+        if not already_present:
+            # Append after core bundle/venv paths so bundled NumPy/SciPy/Pydantic are never shadowed.
+            site.addsitedir(target_str)
+            importlib.invalidate_caches()
     return target
 
 
@@ -136,9 +150,25 @@ def _measure_installed_size_mb(dist_names: tuple[str, ...]) -> float | None:
     return round(total_bytes / 1_000_000.0, 1)
 
 
+def _resolve_uv_binary() -> str | None:
+    which_uv = shutil.which("uv")
+    if which_uv:
+        return which_uv
+    exe_name = "uv.exe" if sys.platform.startswith("win") else "uv"
+    candidates = [
+        Path.home() / ".local" / "bin" / exe_name,
+        Path.home() / ".cargo" / "bin" / exe_name,
+        Path(sys.executable).resolve().parent / exe_name,
+    ]
+    for candidate in candidates:
+        if candidate.is_file():
+            return str(candidate)
+    return None
+
+
 def _resolve_installer_command(packages: tuple[str, ...]) -> tuple[list[str] | None, str | None]:
     is_frozen = bool(getattr(sys, "frozen", False))
-    uv_bin = shutil.which("uv")
+    uv_bin = _resolve_uv_binary()
 
     if not is_frozen:
         if uv_bin:
@@ -284,9 +314,7 @@ class AddonService:
         if progress_cb:
             progress_cb(f"Activating {defn.title}", 95.0)
 
-        target_dir = ensure_addons_path_registered()
-        if target_dir.is_dir() and str(target_dir) not in sys.path:
-            sys.path.insert(0, str(target_dir))
+        ensure_addons_path_registered()
         importlib.invalidate_caches()
 
         updated: Any = next(p for p in self.list_packs() if p.id == pack_id)
@@ -298,7 +326,7 @@ class AddonService:
         return AddonInstallResponse(
             pack=updated,
             installed_now=True,
-            message=f"{defn.title} installed successfully ({updated.disk_size_label}).",
+            message=f"{defn.title} installed and activated ({updated.disk_size_label}). Ready to use immediately.",
         )
 
 

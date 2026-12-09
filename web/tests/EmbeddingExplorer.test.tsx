@@ -160,4 +160,122 @@ describe('EmbeddingExplorer Stage 3', () => {
       expect(screen.getByTestId('embedding-plot')).toBeInTheDocument();
     });
   });
+
+  it('unlocks UMAP immediately in desktop mode after installing optional AI pack', async () => {
+    let installed = false;
+    installMockEngine(
+      {
+        listEmbeddingModels: async () => [
+          {
+            model_id: 'local-text-hash-128',
+            name: 'Local Hash N-Gram Text (128D)',
+            modality: 'text',
+            dimensions: 128,
+            description: 'Local text',
+            available: true,
+            is_local_lightweight: true,
+          },
+          {
+            model_id: 'sentence-transformers/all-MiniLM-L6-v2',
+            name: 'all-MiniLM-L6-v2 (384D Neural)',
+            modality: 'text',
+            dimensions: 384,
+            description: 'Neural text',
+            available: installed,
+            is_local_lightweight: false,
+          },
+        ],
+        listReducers: async () => [
+          { method: 'pca', name: 'PCA', description: 'PCA', available: true, supports_3d: true },
+          {
+            method: 'umap',
+            name: 'UMAP',
+            description: 'UMAP',
+            available: installed,
+            supports_3d: true,
+            install_hint: 'Optional',
+          },
+        ],
+        listEmbeddingSpaces: async () => ({ spaces: [SAMPLE_SPACE], total: 1 }),
+        listDatasets: async () => ({ datasets: [], total: 0 }),
+        listAddons: async () => [
+          {
+            id: 'ml_suite',
+            title: 'Optional AI & UMAP Pack',
+            summary: 'Adds UMAP plus neural models.',
+            details: 'Optional pack.',
+            unlocks: ['UMAP 2D & 3D manifold projection'],
+            packages: ['umap-learn>=0.5.6'],
+            download_size_mb: 220,
+            disk_size_mb: 950,
+            download_size_label: '~220 MB download',
+            disk_size_label: installed ? '940 MB installed' : '~950 MB disk space',
+            installed_size_mb: installed ? 940 : null,
+            installed,
+            can_install: true,
+            install_blocked_reason: null,
+          },
+        ],
+        installAddon: async () => {
+          installed = true;
+          return {
+            pack: {
+              id: 'ml_suite',
+              title: 'Optional AI & UMAP Pack',
+              summary: 'Adds UMAP plus neural models.',
+              details: 'Optional pack.',
+              unlocks: ['UMAP 2D & 3D manifold projection'],
+              packages: ['umap-learn>=0.5.6'],
+              download_size_mb: 220,
+              disk_size_mb: 950,
+              download_size_label: '~220 MB download',
+              disk_size_label: '940 MB installed',
+              installed_size_mb: 940,
+              installed: true,
+              can_install: true,
+              install_blocked_reason: null,
+            },
+            installed_now: true,
+            message: 'Optional AI & UMAP Pack installed and activated (940 MB installed).',
+          };
+        },
+        projectEmbeddingSpace: async (_spaceId, body) => ({
+          space: SAMPLE_SPACE,
+          method: body.method ?? 'pca',
+          dimensions: body.dimensions ?? 2,
+          points: [
+            {
+              index: 0,
+              label: 'Polars DataFrame',
+              snippet: 'Polars DataFrame',
+              x: 0.42,
+              y: -0.18,
+              z: null,
+              cluster: 0,
+              metadata: { category: 'Data Engineering' },
+            },
+          ],
+          clusters: [{ cluster_id: 0, count: 1, percentage: 100 }],
+          explained_variance_ratio: null,
+          total_points: 18,
+          filtered_points: 18,
+          effective_params: {},
+        }),
+      },
+      'desktop'
+    );
+
+    render(<EmbeddingExplorer isDark={true} />);
+
+    const umapBtn = await screen.findByRole('button', { name: /UMAP/i });
+    expect(umapBtn).toBeDisabled();
+
+    const downloadBtn = await screen.findByRole('button', { name: /Download & Install/i });
+    fireEvent.click(downloadBtn);
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /UMAP/i })).not.toBeDisabled();
+      expect(screen.getByText(/installed and activated/i)).toBeInTheDocument();
+    });
+  });
 });

@@ -279,4 +279,116 @@ describe('RagExplorer Stage 3', () => {
       expect(screen.getByText('Only B')).toBeInTheDocument();
     });
   });
+
+  it('activates ChromaDB and Qdrant connectors immediately in desktop mode after download', async () => {
+    let installed = false;
+    installMockEngine(
+      {
+        listRagConnectors: async () => [
+          {
+            connector_type: 'local_rag',
+            name: 'Local RAG Store',
+            description: 'Built-in',
+            available: true,
+            read_only: true,
+            connection_fields: [],
+          },
+          {
+            connector_type: 'chromadb',
+            name: 'ChromaDB (Read-Only)',
+            description: 'Chroma',
+            available: installed,
+            read_only: true,
+            connection_fields: ['path', 'host'],
+            install_hint: 'Optional download',
+          },
+          {
+            connector_type: 'qdrant',
+            name: 'Qdrant (Read-Only)',
+            description: 'Qdrant',
+            available: installed,
+            read_only: true,
+            connection_fields: ['path', 'host'],
+            install_hint: 'Optional download',
+          },
+        ],
+        listRagCollections: async () => ({ collections: [SAMPLE_COLLECTION], total: 1 }),
+        listEmbeddingModels: async () => [
+          {
+            model_id: 'local-text-hash-128',
+            name: 'Local Hash N-Gram Text (128D)',
+            modality: 'text',
+            dimensions: 128,
+            description: 'Local',
+            available: true,
+            is_local_lightweight: true,
+          },
+        ],
+        inspectRagCollection: async () => ({
+          collection: SAMPLE_COLLECTION,
+          documents: [],
+          chunks: [],
+          total_chunks: 0,
+          offset: 0,
+          limit: 100,
+        }),
+        listAddons: async () => [
+          {
+            id: 'rag_connectors',
+            title: 'Optional Vector DB Connectors Pack',
+            summary: 'Adds ChromaDB and Qdrant read-only inspection.',
+            details: 'Optional pack.',
+            unlocks: ['ChromaDB local & server read-only inspection'],
+            packages: ['chromadb>=0.5.0', 'qdrant-client>=1.11.0'],
+            download_size_mb: 75,
+            disk_size_mb: 220,
+            download_size_label: '~75 MB download',
+            disk_size_label: installed ? '210 MB installed' : '~220 MB disk space',
+            installed_size_mb: installed ? 210 : null,
+            installed,
+            can_install: true,
+            install_blocked_reason: null,
+          },
+        ],
+        installAddon: async () => {
+          installed = true;
+          return {
+            pack: {
+              id: 'rag_connectors',
+              title: 'Optional Vector DB Connectors Pack',
+              summary: 'Adds ChromaDB and Qdrant read-only inspection.',
+              details: 'Optional pack.',
+              unlocks: ['ChromaDB local & server read-only inspection'],
+              packages: ['chromadb>=0.5.0', 'qdrant-client>=1.11.0'],
+              download_size_mb: 75,
+              disk_size_mb: 220,
+              download_size_label: '~75 MB download',
+              disk_size_label: '210 MB installed',
+              installed_size_mb: 210,
+              installed: true,
+              can_install: true,
+              install_blocked_reason: null,
+            },
+            installed_now: true,
+            message: 'Optional Vector DB Connectors Pack installed and activated (210 MB installed).',
+          };
+        },
+      },
+      'desktop'
+    );
+
+    render(<RagExplorer isDark={true} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: /Connect Chroma \/ Qdrant/i }));
+    expect(screen.getByText('chromadb: click Download above')).toBeInTheDocument();
+
+    const downloadBtn = await screen.findByRole('button', { name: /Download & Install/i });
+    fireEvent.click(downloadBtn);
+
+    await waitFor(() => {
+      expect(screen.getByText('chromadb: ready')).toBeInTheDocument();
+      expect(screen.getByText('qdrant: ready')).toBeInTheDocument();
+      expect(screen.getByText(/installed and activated/i)).toBeInTheDocument();
+    });
+  });
 });

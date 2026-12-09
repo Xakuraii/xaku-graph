@@ -74,6 +74,9 @@ from app.services.vector_databases.connectors import (
 )
 from app.services.visualization.reducers import ReducerUnavailableError
 
+# Register any previously downloaded Desktop optional packs on worker startup.
+ensure_addons_path_registered()
+
 ProgressCallback = Callable[[str, float | None], None]
 
 

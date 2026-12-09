@@ -284,7 +284,7 @@ class ClipImageAdapter(EmbeddingModelAdapter):
     is_local_lightweight = False
     install_hint = (
         "Requires the Optional AI & UMAP Pack (~220 MB download / ~950 MB disk). "
-        "Click Download & Install to enable neural text embeddings."
+        "Click Download & Install to enable neural image embeddings."
     )
 
     def __init__(self) -> None:

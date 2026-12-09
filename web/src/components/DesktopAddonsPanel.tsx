@@ -56,7 +56,28 @@ export const DesktopAddonsPanel: React.FC<DesktopAddonsPanelProps> = ({
   const visiblePacks = showWhenInstalled ? filtered : filtered.filter((p) => !p.installed);
 
   if (visiblePacks.length === 0) {
-    return null;
+    if (!statusMessage && !error) {
+      return null;
+    }
+    return (
+      <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 flex items-center justify-between gap-3">
+        <div className="flex items-center space-x-2 text-xs font-medium text-emerald-800 dark:text-emerald-200">
+          <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+          <span>{statusMessage ?? error}</span>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            setStatusMessage(null);
+            setError(null);
+          }}
+          aria-label="Dismiss status message"
+          className="p-1 rounded-lg text-emerald-700/70 dark:text-emerald-300/70 hover:text-emerald-900 dark:hover:text-white"
+        >
+          <X className="w-3.5 h-3.5" />
+        </button>
+      </div>
+    );
   }
 
   const handleInstall = async (targetId: AddonPackId) => {
