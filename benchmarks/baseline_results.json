@@ -1,0 +1,208 @@
+{
+  "system": {
+    "os": "Windows-11-10.0.26300-SP0",
+    "machine": "AMD64",
+    "cpu_count": 12,
+    "python_version": "3.12.10",
+    "polars_version": "2.1.0",
+    "numpy_version": "2.5.5",
+    "sklearn_version": "1.9.1"
+  },
+  "datasets": {
+    "rows_10000": {
+      "csv_read": {
+        "mean_ms": 63.138,
+        "median_ms": 5.419,
+        "min_ms": 4.266,
+        "max_ms": 179.728,
+        "iterations": 3
+      },
+      "parquet_write": {
+        "mean_ms": 2.303,
+        "median_ms": 2.194,
+        "min_ms": 1.828,
+        "max_ms": 2.887,
+        "iterations": 3
+      },
+      "parquet_read": {
+        "mean_ms": 59.62,
+        "median_ms": 3.141,
+        "min_ms": 2.627,
+        "max_ms": 173.092,
+        "iterations": 3
+      },
+      "inspect_dataframe": {
+        "mean_ms": 106.701,
+        "median_ms": 5.433,
+        "min_ms": 5.395,
+        "max_ms": 309.274,
+        "iterations": 3
+      },
+      "query_rows_eager": {
+        "mean_ms": 40.401,
+        "median_ms": 12.73,
+        "min_ms": 10.352,
+        "max_ms": 154.634,
+        "iterations": 5
+      },
+      "distributions": {
+        "mean_ms": 53.391,
+        "median_ms": 20.376,
+        "min_ms": 16.065,
+        "max_ms": 123.733,
+        "iterations": 3
+      },
+      "quality": {
+        "mean_ms": 32.7,
+        "median_ms": 29.038,
+        "min_ms": 28.075,
+        "max_ms": 40.987,
+        "iterations": 3
+      },
+      "correlations_pearson": {
+        "mean_ms": 31.985,
+        "median_ms": 17.916,
+        "min_ms": 14.246,
+        "max_ms": 63.792,
+        "iterations": 3
+      },
+      "correlations_spearman": {
+        "mean_ms": 171.548,
+        "median_ms": 166.945,
+        "min_ms": 134.05,
+        "max_ms": 213.649,
+        "iterations": 3
+      }
+    },
+    "rows_50000": {
+      "csv_read": {
+        "mean_ms": 20.548,
+        "median_ms": 19.496,
+        "min_ms": 14.405,
+        "max_ms": 27.742,
+        "iterations": 3
+      },
+      "parquet_write": {
+        "mean_ms": 7.694,
+        "median_ms": 7.536,
+        "min_ms": 7.227,
+        "max_ms": 8.319,
+        "iterations": 3
+      },
+      "parquet_read": {
+        "mean_ms": 13.067,
+        "median_ms": 9.346,
+        "min_ms": 8.595,
+        "max_ms": 21.259,
+        "iterations": 3
+      },
+      "inspect_dataframe": {
+        "mean_ms": 13.725,
+        "median_ms": 13.634,
+        "min_ms": 13.564,
+        "max_ms": 13.977,
+        "iterations": 3
+      },
+      "query_rows_eager": {
+        "mean_ms": 26.875,
+        "median_ms": 14.679,
+        "min_ms": 13.985,
+        "max_ms": 73.47,
+        "iterations": 5
+      },
+      "distributions": {
+        "mean_ms": 23.457,
+        "median_ms": 22.961,
+        "min_ms": 22.797,
+        "max_ms": 24.615,
+        "iterations": 3
+      },
+      "quality": {
+        "mean_ms": 30.403,
+        "median_ms": 30.411,
+        "min_ms": 30.364,
+        "max_ms": 30.432,
+        "iterations": 3
+      },
+      "correlations_pearson": {
+        "mean_ms": 28.139,
+        "median_ms": 27.943,
+        "min_ms": 27.06,
+        "max_ms": 29.412,
+        "iterations": 3
+      },
+      "correlations_spearman": {
+        "mean_ms": 543.931,
+        "median_ms": 556.639,
+        "min_ms": 454.166,
+        "max_ms": 620.989,
+        "iterations": 3
+      }
+    }
+  },
+  "vectors": {
+    "similarity_2k_128d": {
+      "mean_ms": 133.709,
+      "median_ms": 129.267,
+      "min_ms": 127.855,
+      "max_ms": 144.005,
+      "iterations": 3
+    },
+    "search_10k_128d": {
+      "mean_ms": 327.606,
+      "median_ms": 337.178,
+      "min_ms": 281.135,
+      "max_ms": 364.505,
+      "iterations": 3
+    },
+    "search_10k_384d": {
+      "mean_ms": 430.485,
+      "median_ms": 416.686,
+      "min_ms": 385.686,
+      "max_ms": 489.083,
+      "iterations": 3
+    },
+    "pairwise_matrix_200_128d": {
+      "mean_ms": 345.606,
+      "median_ms": 181.143,
+      "min_ms": 166.713,
+      "max_ms": 688.962,
+      "iterations": 3
+    }
+  },
+  "embeddings": {
+    "hash_128_500_texts": {
+      "mean_ms": 83.724,
+      "median_ms": 58.775,
+      "min_ms": 53.366,
+      "max_ms": 182.529,
+      "iterations": 5
+    },
+    "pca_2d_500_128d": {
+      "mean_ms": 21.105,
+      "median_ms": 21.105,
+      "min_ms": 20.053,
+      "max_ms": 22.52,
+      "iterations": 5
+    },
+    "pca_3d_500_128d": {
+      "mean_ms": 23.808,
+      "median_ms": 23.861,
+      "min_ms": 21.784,
+      "max_ms": 26.919,
+      "iterations": 5
+    },
+    "kmeans_5_500_128d": {
+      "mean_ms": 59.398,
+      "median_ms": 7.753,
+      "min_ms": 7.204,
+      "max_ms": 266.384,
+      "iterations": 5
+    }
+  },
+  "frontend_baseline": {
+    "vite_prod_raw_js_kb": 5256.71,
+    "vite_prod_gzip_js_kb": 1598.62,
+    "single_bundle_chunks": 1
+  }
+}
