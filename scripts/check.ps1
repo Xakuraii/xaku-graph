@@ -1,6 +1,6 @@
 # ==============================================================================
 # XakuGraph Linter & Quality Checker (Windows PowerShell)
-# Validates Python (Ruff), Frontend (TypeScript), and Rust (cargo check).
+# Validates Python (Ruff), Frontend (TypeScript), and Rust (core, wasm, desktop).
 # ==============================================================================
 
 [CmdletBinding()]
@@ -44,8 +44,12 @@ try {
 }
 
 # 3. Rust Workspace Check
-Write-Host "`n[3/3] Checking Rust Crates (cargo check)..." -ForegroundColor Green
+Write-Host "`n[3/3] Checking Rust Crates (core, wasm, desktop)..." -ForegroundColor Green
 cargo check -p xakugraph-core
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+cargo check -p xakugraph-core --features parallel
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+cargo check -p xakugraph-wasm
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 cargo check -p xakugraph-desktop
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

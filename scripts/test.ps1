@@ -1,6 +1,6 @@
 # ==============================================================================
 # XakuGraph Automated Test Suite Launcher (Windows PowerShell)
-# Runs Rust unit tests, Python pytest suite, and Vitest frontend tests.
+# Runs Rust unit tests (core, wasm, desktop), Python pytest, and Vitest.
 # ==============================================================================
 
 [CmdletBinding()]
@@ -14,21 +14,19 @@ Write-Host "==========================================================" -Foregro
 Write-Host "  Running XakuGraph Test Suite" -ForegroundColor Cyan
 Write-Host "==========================================================" -ForegroundColor Cyan
 
-# 1. Rust Core & Desktop Tests
+# 1. Rust Core, WASM & Desktop Tests
 Write-Host "`n[1/3] Running Rust Unit & Mathematical Tests..." -ForegroundColor Green
 cargo test -p xakugraph-core
-if ($LASTEXITCODE -ne 0) {
-    Write-Error "Rust core tests failed."
-    exit $LASTEXITCODE
-}
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+cargo test -p xakugraph-core --features parallel
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+cargo test -p xakugraph-wasm
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 cargo test -p xakugraph-desktop
-if ($LASTEXITCODE -ne 0) {
-    Write-Error "Rust desktop tests failed."
-    exit $LASTEXITCODE
-}
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-# 2. Python Backend Tests
-Write-Host "`n[2/3] Running Python Backend pytest Suite..." -ForegroundColor Green
+# 2. Python Backend & Worker Tests
+Write-Host "`n[2/3] Running Python Backend & Worker pytest Suite..." -ForegroundColor Green
 $BackendDir = Join-Path $ProjectRoot "backend"
 $PytestBin = Join-Path $BackendDir ".venv\Scripts\pytest.exe"
 if (-not (Test-Path $PytestBin)) {

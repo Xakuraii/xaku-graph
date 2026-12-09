@@ -7,6 +7,7 @@ cd "$PROJECT_ROOT"
 
 WEB_ONLY=false
 FORCE_DESKTOP=false
+LEGACY_HTTP=false
 REBUILD_DESKTOP=false
 
 for arg in "$@"; do
@@ -17,11 +18,14 @@ for arg in "$@"; do
         --desktop)
             FORCE_DESKTOP=true
             ;;
+        --legacy-http)
+            LEGACY_HTTP=true
+            ;;
         --rebuild)
             REBUILD_DESKTOP=true
             ;;
         *)
-            echo "Unknown option: $arg (supported: --desktop, --web-only, --rebuild)" >&2
+            echo "Unknown option: $arg (supported: --desktop, --web-only, --legacy-http, --rebuild)" >&2
             exit 1
             ;;
     esac
@@ -33,10 +37,7 @@ port_listening() {
     (echo >/dev/tcp/"$host"/"$port") >/dev/null 2>&1
 }
 
-echo "=== Starting XakuGraph Local-First Development Studio ==="
-
-# Check Python and Node
-command -v python3 >/dev/null 2>&1 || { echo "Python 3 is required but not installed." >&2; exit 1; }
+echo "=== Starting XakuGraph Dual-Platform Development Studio ==="
 command -v node >/dev/null 2>&1 || { echo "Node.js is required but not installed." >&2; exit 1; }
 
 DESKTOP_BIN="$PROJECT_ROOT/target/debug/xakugraph-desktop"
@@ -50,15 +51,14 @@ if [ "$LAUNCH_DESKTOP" = true ] && [ ! -x "$DESKTOP_BIN" ] && ! command -v cargo
         echo "Desktop executable not found and Rust/Cargo is unavailable." >&2
         exit 1
     fi
-    echo "[Warn] Desktop executable and Rust/Cargo not found; falling back to Web-only mode."
+    echo "[Warn] Desktop executable and Rust/Cargo not found; falling back to Browser WASM mode."
     LAUNCH_DESKTOP=false
 fi
 
-# Initialize Backend Virtual Environment if needed
 BACKEND_DIR="$PROJECT_ROOT/backend"
 VENV_DIR="$BACKEND_DIR/.venv"
-
-if [ ! -d "$VENV_DIR" ]; then
+if { [ "$LAUNCH_DESKTOP" = true ] || [ "$LEGACY_HTTP" = true ]; } && [ ! -d "$VENV_DIR" ]; then
+    command -v python3 >/dev/null 2>&1 || { echo "Python 3.12 is required." >&2; exit 1; }
     echo "[Setup] Creating Python virtual environment..."
     if command -v uv >/dev/null 2>&1; then
         uv venv --python 3.12 "$VENV_DIR"
@@ -69,7 +69,6 @@ if [ ! -d "$VENV_DIR" ]; then
     fi
 fi
 
-# Initialize Web node_modules if needed
 WEB_DIR="$PROJECT_ROOT/web"
 if [ ! -d "$WEB_DIR/node_modules" ]; then
     echo "[Setup] Installing frontend dependencies..."
@@ -77,11 +76,10 @@ if [ ! -d "$WEB_DIR/node_modules" ]; then
 fi
 
 if [ "$LAUNCH_DESKTOP" = true ] && { [ "$REBUILD_DESKTOP" = true ] || [ ! -x "$DESKTOP_BIN" ]; }; then
-    echo "[Setup] Building XakuGraph desktop debug executable (one-time)..."
+    echo "[Setup] Building XakuGraph desktop debug executable..."
     cargo build -p xakugraph-desktop
 fi
 
-# Cleanup only processes started by this script
 PIDS=()
 cleanup() {
     echo "Stopping servers..."
@@ -91,20 +89,26 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# Start or reuse backend server
-if port_listening 127.0.0.1 8000; then
-    echo "[1/3] Reusing running backend on http://127.0.0.1:8000 ."
-else
-    echo "[1/3] Starting FastAPI backend on http://127.0.0.1:8000 ..."
-    (cd "$BACKEND_DIR" && "$VENV_DIR/bin/python" -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000) &
-    PIDS+=("$!")
+if [ "$LEGACY_HTTP" = true ]; then
+    if port_listening 127.0.0.1 8000; then
+        echo "[Legacy] Reusing running FastAPI server on http://127.0.0.1:8000 ."
+    else
+        echo "[Legacy] Starting optional FastAPI server on http://127.0.0.1:8000 ..."
+        (cd "$BACKEND_DIR" && "$VENV_DIR/bin/python" -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000) &
+        PIDS+=("$!")
+    fi
 fi
 
-# Start or reuse frontend server
+if [ "$WEB_ONLY" = true ] && [ "$LEGACY_HTTP" = false ]; then
+    export VITE_ENGINE_MODE="browser"
+elif [ "$LEGACY_HTTP" = true ]; then
+    export VITE_ENGINE_MODE="http"
+fi
+
 if port_listening 127.0.0.1 5173; then
-    echo "[2/3] Reusing running Vite frontend on http://localhost:5173 ."
+    echo "[1/2] Reusing running Vite frontend on http://localhost:5173 ."
 else
-    echo "[2/3] Starting Vite frontend on http://localhost:5173 ..."
+    echo "[1/2] Starting Vite frontend on http://localhost:5173 ..."
     (cd "$WEB_DIR" && npm run dev) &
     PIDS+=("$!")
 fi
@@ -116,19 +120,10 @@ if [ "$LAUNCH_DESKTOP" = true ]; then
         fi
         sleep 0.25
     done
-    echo "[3/3] Launching XakuGraph Desktop App ($DESKTOP_BIN)..."
-    echo "XakuGraph is live:"
-    echo "  - Desktop App:  XakuGraph Native Window (Tauri 2)"
-    echo "  - Web Studio:   http://localhost:5173"
-    echo "  - Backend API:  http://127.0.0.1:8000"
-    echo "  - OpenAPI Docs: http://127.0.0.1:8000/docs"
+    echo "[2/2] Launching XakuGraph Desktop App ($DESKTOP_BIN)..."
     "$DESKTOP_BIN"
     exit 0
 fi
 
-echo "XakuGraph is live:"
-echo "  - Web Studio:   http://localhost:5173"
-echo "  - Backend API:  http://127.0.0.1:8000"
-echo "  - OpenAPI Docs: http://127.0.0.1:8000/docs"
-
+echo "XakuGraph Web Studio: http://localhost:5173"
 wait
