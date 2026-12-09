@@ -19,9 +19,9 @@ XakuGraph is an open-source, local-first interactive visualization studio design
 ## Architectural Principles
 
 - **Local-First & Private:** Datasets and vector stores are processed locally on the user's device and are never transmitted to external cloud telemetry or upload servers.
-- **Dual-Platform Shared Studio:** One React + TypeScript frontend (`web/`) executes cleanly across both platforms via a typed `ProcessingEngine` abstraction:
-  - **XakuGraph Desktop (Tauri 2):** Combines native multi-threaded Rust computation (`xakugraph-core`) with a persistent Python 3.12 NDJSON `stdio_worker` (zero HTTP server), unlocking unrestricted Scikit-Learn training, PyTorch/SentenceTransformers, UMAP, and read-only ChromaDB/Qdrant connectors.
-  - **XakuGraph Web (Static SPA):** Runs portable Rust compiled to WebAssembly (`xakugraph-wasm`) inside Web Workers with browser storage (`IndexedDB` / `OPFS`) and zero server/Python requirements, exposing bounded browser capabilities plus a **Download Desktop** release CTA.
+- **Dual-Platform Shared Studio:** One React + TypeScript frontend (`web/`) executes cleanly across both platforms via a typed `ProcessingEngine` abstraction and route-level code splitting:
+  - **XakuGraph Desktop (Tauri 2):** Opens directly into the workspace (bypassing the public landing page) and combines native multi-threaded Rust computation (`xakugraph-core`) with a persistent Python 3.12 NDJSON `stdio_worker` (zero HTTP server), unlocking unrestricted Scikit-Learn training, optional PyTorch/SentenceTransformers, UMAP, and read-only ChromaDB/Qdrant connectors.
+  - **XakuGraph Web (Static SPA):** Serves the product landing page at `/` and `/download` (with zero Plotly or WASM download on entry) and launches the interactive studio workspace at `/app` (`/app/datasets`, `/app/embeddings`, `/app/vectors`, `/app/rag`, `/app/ml`) powered by `xakugraph-wasm`, Web Workers, and browser `IndexedDB`/`OPFS` storage.
 
 ---
 

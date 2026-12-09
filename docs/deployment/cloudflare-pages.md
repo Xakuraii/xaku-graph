@@ -1,6 +1,6 @@
 # XakuGraph Web — Cloudflare Pages Free-Tier Deployment Guide
 
-XakuGraph Web builds to a zero-backend static bundle (`web/dist/`) using `VITE_ENGINE_MODE=browser` ([`web/.env.web`](../../web/.env.web)). All computation runs locally in the user's browser via `xakugraph-wasm`, Web Workers, and IndexedDB/OPFS.
+XakuGraph Web (both the product landing page at `/`, `/download` and the browser studio workspace at `/app/*`) builds to a zero-backend static bundle (`web/dist/`) using `VITE_ENGINE_MODE=browser` ([`web/.env.web`](../../web/.env.web)). On `/` and `/download`, the landing page avoids initializing Plotly.js, `xakugraph-wasm`, or Web Workers until the user opens `/app`. Desktop installers remain hosted on GitHub Releases rather than Cloudflare Pages.
 
 ## 1. Local Build Verification
 
@@ -16,10 +16,10 @@ npm run build:web
 ```
 
 Key generated outputs in `web/dist/`:
-- `index.html`, `theme-init.js`, `_redirects`, `_headers`
-- `assets/xakugraph_wasm_bg-*.wasm` (~242 kB raw, ~91 KB gzipped)
-- `assets/compute.worker-*.js` (ES module Web Worker)
-- Code-split UI and `plotly` chunks (largest chunk `plotly-*.js` is ~4.8 MB raw, well below Cloudflare Pages' **25 MB** per-file limit)
+- `index.html`, `og-image.png`, `theme-init.js`, `_redirects`, `_headers`
+- `assets/xakugraph_wasm_bg-*.wasm` (~242 kB raw, ~91 KB gzipped; loaded lazily on `/app`)
+- `assets/compute.worker-*.js` (ES module Web Worker; loaded lazily on `/app`)
+- Code-split landing (`LandingPage-*.js`), workspace shell (`WorkspaceApp-*.js`), explorer modules, and `plotly` chunks (largest chunk `plotly-*.js` is ~4.8 MB raw, well below Cloudflare Pages' **25 MB** per-file limit)
 
 ## 2. Cloudflare Pages Dashboard Configuration
 
@@ -33,7 +33,7 @@ Key generated outputs in `web/dist/`:
 
 - [`web/public/_redirects`](../../web/public/_redirects): serves `index.html` with HTTP `200` for SPA deep routes.
 - [`web/public/_headers`](../../web/public/_headers):
-  - Enforces `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, and strict CSP allowing `'self'`, `'wasm-unsafe-eval'`, and `blob:` Web Workers.
+  - Enforces `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, and strict CSP allowing `'self'`, `'wasm-unsafe-eval'`, `https://api.github.com` (for public GitHub Releases metadata lookup on `/download`), and `blob:` Web Workers.
   - Marks hashed `/assets/*` and `/assets/*.wasm` as `immutable` (`max-age=31536000`) with explicit `Content-Type: application/wasm`.
 
 ## 4. Platform Limitations & Desktop Upgrade Path

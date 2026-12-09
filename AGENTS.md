@@ -43,7 +43,7 @@ XakuGraph is a **local-first Data & AI Visualization Studio** that allows softwa
 - **Node.js:** >= 20 (package manager: `npm`)
 - **Rust / Cargo:** >= 1.80 (2021 edition)
 - **Tauri:** 2.x
-- **Frontend Stack:** React 18, TypeScript, Tailwind CSS, Lucide-React, Plotly.js, `hyparquet`, `fflate`, Web Workers, `xakugraph-wasm`, Vitest
+- **Frontend Stack:** React 18, TypeScript, Tailwind CSS, Motion (`motion/react` on web landing route), Lucide-React, Plotly.js, `hyparquet`, `fflate`, Web Workers, `xakugraph-wasm`, Vitest
 - **Backend & Native Stack:** Python 3.12 (`stdio_worker` NDJSON RPC), Pydantic v2, Polars, NumPy, SciPy, Scikit-learn, Ruff, Pytest; Rust `xakugraph-core` (`parallel` Rayon), `xakugraph-wasm` (`wasm-bindgen`), Tauri 2
 
 ---
