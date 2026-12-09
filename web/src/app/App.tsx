@@ -1,3 +1,4 @@
+import '../platform/bootstrap';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Header } from '../components/Header';
 import { JobProgressBar } from '../components/JobProgressBar';

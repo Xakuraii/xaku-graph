@@ -13,6 +13,8 @@
   },
   "dependencies": {
     "clsx": "^2.1.1",
+    "fflate": "^0.8.4",
+    "hyparquet": "^1.34.3",
     "lucide-react": "^0.453.0",
     "plotly.js-dist-min": "^4.3.0",
     "react": "^18.3.1",
