@@ -19,10 +19,9 @@ import { useGitHubRelease } from '../hooks/useGitHubRelease';
 export const DownloadSection: React.FC = () => {
   const release = useGitHubRelease();
   const setupExe = release.assets.find((a) => a.kind === 'setup_exe');
-  const msiAsset = release.assets.find((a) => a.kind === 'msi');
   const portableAsset = release.assets.find((a) => a.kind === 'portable');
   const extraAssets = release.assets.filter(
-    (a) => a !== setupExe && a !== msiAsset && a !== portableAsset
+    (a) => a !== setupExe && a !== portableAsset
   );
 
   return (
@@ -76,7 +75,7 @@ export const DownloadSection: React.FC = () => {
                 </p>
               </div>
               <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
-                x86_64 · NSIS / MSI
+                x86_64 · Setup & Portable
               </span>
             </div>
 
@@ -96,25 +95,6 @@ export const DownloadSection: React.FC = () => {
                         </p>
                       </div>
                       <Download className="w-4 h-4 shrink-0 ml-2" aria-hidden="true" />
-                    </a>
-                  )}
-
-                  {msiAsset && (
-                    <a
-                      href={msiAsset.downloadUrl}
-                      rel="noopener noreferrer"
-                      className="flex items-center justify-between p-4 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950/60 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-900 dark:text-white transition-colors"
-                    >
-                      <div className="space-y-0.5 min-w-0">
-                        <p className="text-xs font-semibold truncate">{msiAsset.label}</p>
-                        <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
-                          {msiAsset.name} · {msiAsset.sizeLabel}
-                        </p>
-                      </div>
-                      <Download
-                        className="w-4 h-4 text-brand-600 dark:text-brand-400 shrink-0 ml-2"
-                        aria-hidden="true"
-                      />
                     </a>
                   )}
 
@@ -172,8 +152,8 @@ export const DownloadSection: React.FC = () => {
               <div className="space-y-4">
                 <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
                   {release.loading
-                    ? 'Checking GitHub Releases for the latest Windows x64 installer artifacts...'
-                    : 'Windows x64 NSIS (.exe) and MSI (.msi) installers are published on GitHub Releases as tagged desktop builds become available.'}
+                    ? 'Checking GitHub Releases for the latest Windows x64 Setup and Portable artifacts...'
+                    : 'Windows x64 Setup (.exe) and Portable (.zip) distributions are published on GitHub Releases as tagged desktop builds become available.'}
                 </p>
 
                 <div className="flex flex-wrap gap-3">

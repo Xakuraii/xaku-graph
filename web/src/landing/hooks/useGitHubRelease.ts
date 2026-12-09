@@ -7,7 +7,7 @@ import {
 export interface ReleaseAssetInfo {
   id: number;
   name: string;
-  kind: 'setup_exe' | 'msi' | 'portable' | 'other';
+  kind: 'setup_exe' | 'portable' | 'other';
   label: string;
   downloadUrl: string;
   sizeBytes: number;
@@ -46,11 +46,8 @@ function classifyWindowsAsset(name: string): {
   label: string;
 } {
   const lower = name.toLowerCase();
-  if (lower.endsWith('.msi')) {
-    return { kind: 'msi', label: 'Windows x64 MSI Installer (.msi)' };
-  }
-  if (lower.includes('portable') || (lower.endsWith('.zip') && lower.includes('win'))) {
-    return { kind: 'portable', label: 'Windows x64 Portable Archive' };
+  if (lower.includes('portable') || (lower.endsWith('.zip') && lower.includes('x64'))) {
+    return { kind: 'portable', label: 'Windows x64 Portable Archive (.zip)' };
   }
   if (lower.endsWith('.exe')) {
     return { kind: 'setup_exe', label: 'Windows x64 Setup (.exe)' };
@@ -142,8 +139,7 @@ export function useGitHubRelease(): ReleaseState {
             const lower = asset.name.toLowerCase();
             return (
               lower.endsWith('.exe') ||
-              lower.endsWith('.msi') ||
-              (lower.endsWith('.zip') && lower.includes('win'))
+              (lower.endsWith('.zip') && (lower.includes('portable') || lower.includes('win')))
             );
           })
           .map((asset) => {

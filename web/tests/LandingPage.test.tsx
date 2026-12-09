@@ -85,9 +85,9 @@ describe('XakuGraph Landing Page & Route-Split Shell', () => {
             },
             {
               id: 2,
-              name: 'XakuGraph_1.2.0_x64_en-US.msi',
+              name: 'XakuGraph_1.0.0_x64_Portable.zip',
               browser_download_url:
-                'https://github.com/Xakuraii/xaku-graph/releases/download/v1.2.0/XakuGraph_1.2.0_x64_en-US.msi',
+                'https://github.com/Xakuraii/xaku-graph/releases/download/v1.0.0/XakuGraph_1.0.0_x64_Portable.zip',
               size: 52_300_000,
             },
           ],

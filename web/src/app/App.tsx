@@ -9,7 +9,12 @@ import {
   parsePathname,
 } from './router';
 
-const LandingPage = lazy(() => import('../landing/LandingPage'));
+const DESKTOP_ONLY_BUNDLE =
+  typeof __XAKU_DESKTOP_ONLY__ !== 'undefined' && __XAKU_DESKTOP_ONLY__;
+
+const LandingPage = DESKTOP_ONLY_BUNDLE
+  ? null
+  : lazy(() => import('../landing/LandingPage'));
 const WorkspaceApp = lazy(() => import('./WorkspaceApp'));
 
 const ShellFallback: React.FC = () => (
@@ -96,11 +101,11 @@ export const App: React.FC = () => {
     }
   }, []);
 
-  const desktop = isTauriDesktop();
+  const desktop = DESKTOP_ONLY_BUNDLE || isTauriDesktop();
 
   return (
     <Suspense fallback={<ShellFallback />}>
-      {desktop || route.kind === 'workspace' ? (
+      {desktop || route.kind === 'workspace' || !LandingPage ? (
         <WorkspaceApp
           activeModule={route.kind === 'workspace' ? route.module : 'overview'}
           onSelectModule={handleSelectModule}
