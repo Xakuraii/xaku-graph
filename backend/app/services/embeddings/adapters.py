@@ -246,7 +246,10 @@ class SentenceTransformerTextAdapter(EmbeddingModelAdapter):
     dimensions = 384
     description = "Dense semantic sentence transformer model (requires optional 'ml' dependencies)."
     is_local_lightweight = False
-    install_hint = 'Install optional ML dependencies: uv pip install -e ".[ml]"'
+    install_hint = (
+        "Requires the Optional AI & UMAP Pack (~220 MB download / ~950 MB disk). "
+        "Click Download & Install to enable neural text embeddings."
+    )
 
     def __init__(self) -> None:
         self._model: Any = None
@@ -279,7 +282,10 @@ class ClipImageAdapter(EmbeddingModelAdapter):
         "(requires optional 'ml' dependencies)."
     )
     is_local_lightweight = False
-    install_hint = 'Install optional ML dependencies: uv pip install -e ".[ml]"'
+    install_hint = (
+        "Requires the Optional AI & UMAP Pack (~220 MB download / ~950 MB disk). "
+        "Click Download & Install to enable neural image embeddings."
+    )
 
     def __init__(self) -> None:
         self._model: Any = None

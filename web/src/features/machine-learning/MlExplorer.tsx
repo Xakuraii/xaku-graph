@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { AlertCircle, BarChart3, LineChart, RefreshCw, Sparkles } from 'lucide-react';
+import { DesktopDownloadBanner } from '../../components/DesktopDownloadBanner';
 import { StatusBadge } from '../../components/StatusBadge';
 import { MlTabId, useMlExplorer } from '../../hooks/useMlExplorer';
 import { MlEvaluationPanel } from './components/MlEvaluationPanel';
@@ -88,6 +89,11 @@ export const MlExplorer: React.FC<MlExplorerProps> = ({ isDark = true }) => {
         onDeleteRun={(id) => void deleteRun(id)}
         onOpenTrainBuilder={() => setBuilderMode('train')}
         onOpenImportBuilder={() => setBuilderMode('import')}
+      />
+
+      <DesktopDownloadBanner
+        title="Browser ML Mode Active (Lightweight Limits)"
+        description="Web training supports Random Forest, Logistic Regression, and Ridge on up to 2,000 rows and 10 steps. Download XakuGraph Desktop for full Scikit-Learn training (including Gradient Boosting) and large datasets."
       />
 
       {builderMode && (

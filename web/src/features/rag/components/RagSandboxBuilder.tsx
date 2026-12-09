@@ -225,7 +225,7 @@ export const RagSandboxBuilder: React.FC<RagSandboxBuilderProps> = ({
           >
             {textModels.map((m) => (
               <option key={m.model_id} value={m.model_id} disabled={!m.available}>
-                {m.name}
+                {m.name} {!m.available ? '(Optional AI Pack)' : ''}
               </option>
             ))}
           </select>

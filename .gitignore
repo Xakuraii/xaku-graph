@@ -61,6 +61,10 @@ web/dist-ssr/
 # Rust and Tauri
 target/
 desktop/src-tauri/target/
+desktop/src-tauri/binaries/
+desktop/src-tauri/runtime/
+backend/build/
+backend/dist/
 
 # Data Directories (keep structure with .gitkeep, ignore generated content)
 data/uploads/*
@@ -101,3 +105,7 @@ desktop.ini
 tmp/
 temp/
 .agent/runtime/
+
+# Regenerated benchmark results (keep benchmarks/*.py and benchmarks/baseline_results.json)
+benchmarks/post_migration_results.json
+benchmarks/rust_core_results.json

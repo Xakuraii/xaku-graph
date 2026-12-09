@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiClient } from '../services/apiClient';
 import {
   CreateDatasetEmbeddingSpaceRequest,
@@ -65,21 +65,38 @@ export function useEmbeddingExplorer() {
     void loadMetadata();
   }, [loadMetadata]);
 
+  const projSeqRef = useRef(0);
+  const projAbortRef = useRef<AbortController | null>(null);
+
   const runProjection = useCallback(
     async (spaceId: string, params: ProjectionRequest) => {
+      projAbortRef.current?.abort();
+      const controller = new AbortController();
+      projAbortRef.current = controller;
+      const seq = ++projSeqRef.current;
+
       setLoadingProjection(true);
       setError(null);
       try {
-        const res = await apiClient.projectEmbeddingSpace(spaceId, {
-          ...params,
-          filter_key: params.filter_key || undefined,
-          filter_value: params.filter_value || undefined,
-        });
-        setProjection(res);
+        const res = await apiClient.projectEmbeddingSpace(
+          spaceId,
+          {
+            ...params,
+            filter_key: params.filter_key || undefined,
+            filter_value: params.filter_value || undefined,
+          },
+          { signal: controller.signal }
+        );
+        if (seq === projSeqRef.current) {
+          setProjection(res);
+        }
       } catch (err: unknown) {
+        if (controller.signal.aborted || seq !== projSeqRef.current) return;
         setError(err instanceof Error ? err.message : 'Failed to project embedding space');
       } finally {
-        setLoadingProjection(false);
+        if (seq === projSeqRef.current) {
+          setLoadingProjection(false);
+        }
       }
     },
     []

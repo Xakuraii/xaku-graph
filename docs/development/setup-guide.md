@@ -1,45 +1,62 @@
 # Developer Setup Guide
 
 ## System Prerequisites
-- **Operating System:** Windows 10/11, Linux, or macOS
-- **Python:** 3.12 (with `uv` recommended)
+- **Operating System:** Windows 10/11 (primary), Linux, or macOS
+- **Python:** 3.12 (with `uv` recommended — needed for Desktop Python worker services)
 - **Node.js:** >= 20.x with `npm`
-- **Rust & Cargo:** >= 1.80
+- **Rust & Cargo:** >= 1.80 (plus `rustup target add wasm32-unknown-unknown` and `wasm-bindgen-cli 0.2.130` for rebuilding WASM)
 
-## Quick Setup (PowerShell)
+## Quick Build & Run Workflow (PowerShell)
+
+`scripts/dev.ps1` and `scripts/dev.sh` **only launch** already-built binaries and Vite — they never compile Rust or install packages. Build once first:
+
 ```powershell
-# 1. Start local servers
+# 1. Install frontend deps & Python venv (first-time setup)
+cd web; npm install; cd ..
+cd backend; uv venv --python 3.12 .venv; uv pip install -e ".[dev]"; cd ..
+
+# 2. Build Rust core, WASM, Web dist, and Desktop executable
+./scripts/build.ps1 -Desktop
+
+# 3a. Run Tauri Desktop Studio (native Rust IPC + persistent Python worker)
 ./scripts/dev.ps1
 
-# 2. Run quality checks
+# 3b. Run Standalone Web Studio (Browser WASM + Web Worker, no Python required)
+./scripts/dev.ps1 -WebOnly
+
+# 4. Run all quality checks (Ruff, tsc --noEmit, cargo fmt, wasm32 check)
 ./scripts/check.ps1
 
-# 3. Run automated tests
+# 5. Run all automated test suites (Rust core/wasm/desktop, pytest, Vitest)
 ./scripts/test.ps1
-
-# 4. Build application
-./scripts/build.ps1
 ```
 
-## Manual Setup Steps
+## Manual Verification Commands
 
-### Backend
+### Backend & Worker (`backend/`)
 ```powershell
 cd backend
-uv venv --python 3.12 .venv
-uv pip install -e ".[dev]"
-.venv\Scripts\pytest
+.venv\Scripts\ruff check app tests
+.venv\Scripts\ruff format --check app tests
+.venv\Scripts\pytest -v
 ```
 
-### Frontend
+### Frontend & Standalone Web (`web/`)
 ```powershell
 cd web
-npm install
+npm run lint
 npm test
-npm run build
+npm run build        # Default auto/desktop bundle
+npm run build:web    # Standalone Cloudflare Pages browser bundle (VITE_ENGINE_MODE=browser)
 ```
 
-### Rust Core
+### Rust Core, WASM, & Desktop (`Cargo` workspace root)
 ```powershell
+cargo fmt --check
 cargo test -p xakugraph-core
+cargo test -p xakugraph-core --features parallel
+cargo test -p xakugraph-wasm
+cargo check -p xakugraph-wasm --target wasm32-unknown-unknown
+cargo test -p xakugraph-desktop
+cargo build --release -p xakugraph-desktop
 ```

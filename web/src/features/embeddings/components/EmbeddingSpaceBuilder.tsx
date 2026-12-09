@@ -216,7 +216,7 @@ export const EmbeddingSpaceBuilder: React.FC<EmbeddingSpaceBuilderProps> = ({
             >
               {imageModels.map((m) => (
                 <option key={m.model_id} value={m.model_id} disabled={!m.available}>
-                  {m.name} {!m.available ? '(Install .[ml] extra)' : ''}
+                  {m.name} {!m.available ? '(Optional AI Pack)' : ''}
                 </option>
               ))}
             </select>
@@ -229,7 +229,7 @@ export const EmbeddingSpaceBuilder: React.FC<EmbeddingSpaceBuilderProps> = ({
             >
               {textModels.map((m) => (
                 <option key={m.model_id} value={m.model_id} disabled={!m.available}>
-                  {m.name} {!m.available ? '(Install .[ml] extra)' : ''}
+                  {m.name} {!m.available ? '(Optional AI Pack)' : ''}
                 </option>
               ))}
             </select>

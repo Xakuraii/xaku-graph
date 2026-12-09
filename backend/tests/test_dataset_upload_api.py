@@ -1,34 +1,27 @@
-import io
 from pathlib import Path
 
 import polars as pl
 import pytest
-from fastapi.testclient import TestClient
 
 from app.core.config import settings
-from app.main import app
-
-client = TestClient(app)
+from app.workers.dispatcher import WorkerDispatchError, dispatch_command
 
 
 def test_list_datasets_includes_sample(isolated_storage: Path):
-    response = client.get("/api/datasets")
-    assert response.status_code == 200
-    data = response.json()
+    data = dispatch_command("datasets.list", {})
     assert data["total"] >= 1
     ids = [d["id"] for d in data["datasets"]]
     assert "sample-iris-dataset" in ids
 
 
-def test_upload_list_get_and_delete_csv(isolated_storage: Path):
-    csv_content = b"feature_a,feature_b,category\n1.0,10,alpha\n2.5,20,beta\n3.0,,alpha\n"
-    upload_res = client.post(
-        "/api/datasets/upload",
-        files={"file": ("metrics.csv", io.BytesIO(csv_content), "text/csv")},
-        data={"name": "Custom Metrics CSV"},
+def test_upload_list_get_and_delete_csv(isolated_storage: Path, tmp_path: Path):
+    csv_file = tmp_path / "metrics.csv"
+    csv_file.write_bytes(b"feature_a,feature_b,category\n1.0,10,alpha\n2.5,20,beta\n3.0,,alpha\n")
+
+    uploaded = dispatch_command(
+        "datasets.ingest_file",
+        {"file_path": str(csv_file), "filename": "metrics.csv", "name": "Custom Metrics CSV"},
     )
-    assert upload_res.status_code == 201
-    uploaded = upload_res.json()
     dataset_id = uploaded["summary"]["id"]
 
     assert uploaded["summary"]["name"] == "Custom Metrics CSV"
@@ -37,80 +30,80 @@ def test_upload_list_get_and_delete_csv(isolated_storage: Path):
     assert uploaded["summary"]["is_sample"] is False
     assert uploaded["summary"]["source_format"] == "csv"
 
-    # Verify persisted in SQLite & processed Parquet created
     assert (isolated_storage / "processed" / f"{dataset_id}.parquet").exists()
 
-    # Verify list endpoint returns it
-    list_res = client.get("/api/datasets")
-    assert list_res.status_code == 200
-    assert any(d["id"] == dataset_id for d in list_res.json()["datasets"])
+    list_res = dispatch_command("datasets.list", {})
+    assert any(d["id"] == dataset_id for d in list_res["datasets"])
 
-    # Verify get endpoint returns it
-    get_res = client.get(f"/api/datasets/{dataset_id}")
-    assert get_res.status_code == 200
-    assert get_res.json()["summary"]["id"] == dataset_id
+    get_res = dispatch_command("datasets.get", {"dataset_id": dataset_id})
+    assert get_res["summary"]["id"] == dataset_id
 
-    # Delete dataset
-    del_res = client.delete(f"/api/datasets/{dataset_id}")
-    assert del_res.status_code == 200
-    assert del_res.json()["deleted"] is True
+    del_res = dispatch_command("datasets.delete", {"dataset_id": dataset_id})
+    assert del_res["deleted"] is True
 
-    # Confirm 404 after delete and processed parquet removed
     assert not (isolated_storage / "processed" / f"{dataset_id}.parquet").exists()
-    assert client.get(f"/api/datasets/{dataset_id}").status_code == 404
+    with pytest.raises(WorkerDispatchError) as exc_info:
+        dispatch_command("datasets.get", {"dataset_id": dataset_id})
+    assert exc_info.value.status == 404
 
 
-def test_upload_excel_xlsx(isolated_storage: Path):
+def test_upload_excel_xlsx(isolated_storage: Path, tmp_path: Path):
     df = pl.DataFrame({"x": [1, 2, 3], "y": [4.5, 5.5, 6.5]})
-    buf = io.BytesIO()
-    df.write_excel(buf)
-    buf.seek(0)
+    xlsx_path = tmp_path / "workbook.xlsx"
+    df.write_excel(xlsx_path)
 
-    res = client.post(
-        "/api/datasets/upload",
-        files={
-            "file": (
-                "workbook.xlsx",
-                buf,
-                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            )
-        },
+    data = dispatch_command(
+        "datasets.ingest_file",
+        {"file_path": str(xlsx_path), "filename": "workbook.xlsx"},
     )
-    assert res.status_code == 201
-    data = res.json()
     assert data["summary"]["source_format"] == "xlsx"
     assert data["summary"]["row_count"] == 3
 
 
-def test_upload_rejects_invalid_extension_and_traversal(isolated_storage: Path):
-    bad_ext = client.post(
-        "/api/datasets/upload",
-        files={"file": ("script.py", io.BytesIO(b"print('hi')"), "text/plain")},
-    )
-    assert bad_ext.status_code == 400
+def test_upload_rejects_invalid_extension_and_traversal(isolated_storage: Path, tmp_path: Path):
+    py_file = tmp_path / "script.py"
+    py_file.write_bytes(b"print('hi')")
+    with pytest.raises(WorkerDispatchError) as bad_ext:
+        dispatch_command(
+            "datasets.ingest_file",
+            {"file_path": str(py_file), "filename": "script.py"},
+        )
+    assert bad_ext.value.status == 400
 
-    traversal = client.post(
-        "/api/datasets/upload",
-        files={"file": ("../../etc/passwd.csv", io.BytesIO(b"a,b\n1,2\n"), "text/csv")},
-    )
-    assert traversal.status_code == 400
+    trav_file = tmp_path / "valid_temp.csv"
+    trav_file.write_bytes(b"a,b\n1,2\n")
+    with pytest.raises(WorkerDispatchError) as traversal:
+        dispatch_command(
+            "datasets.ingest_file",
+            {"file_path": str(trav_file), "filename": "../../etc/passwd.csv"},
+        )
+    assert traversal.value.status == 400
 
-    empty_file = client.post(
-        "/api/datasets/upload",
-        files={"file": ("empty.csv", io.BytesIO(b""), "text/csv")},
-    )
-    assert empty_file.status_code == 400
+    empty_file = tmp_path / "empty.csv"
+    empty_file.write_bytes(b"")
+    with pytest.raises(WorkerDispatchError) as empty_err:
+        dispatch_command(
+            "datasets.ingest_file",
+            {"file_path": str(empty_file), "filename": "empty.csv"},
+        )
+    assert empty_err.value.status == 400
 
 
-def test_upload_enforces_size_limit(isolated_storage: Path, monkeypatch: pytest.MonkeyPatch):
+def test_upload_enforces_size_limit(
+    isolated_storage: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
     monkeypatch.setattr(settings, "MAX_UPLOAD_SIZE_MB", 0)
-    res = client.post(
-        "/api/datasets/upload",
-        files={"file": ("tiny.csv", io.BytesIO(b"a,b\n1,2\n"), "text/csv")},
-    )
-    assert res.status_code == 413
+    tiny_file = tmp_path / "tiny.csv"
+    tiny_file.write_bytes(b"a,b\n1,2\n")
+    with pytest.raises(WorkerDispatchError) as exc_info:
+        dispatch_command(
+            "datasets.ingest_file",
+            {"file_path": str(tiny_file), "filename": "tiny.csv"},
+        )
+    assert exc_info.value.status == 413
 
 
 def test_cannot_delete_sample_dataset(isolated_storage: Path):
-    res = client.delete("/api/datasets/sample-iris-dataset")
-    assert res.status_code == 403
+    with pytest.raises(WorkerDispatchError) as exc_info:
+        dispatch_command("datasets.delete", {"dataset_id": "sample-iris-dataset"})
+    assert exc_info.value.status == 403

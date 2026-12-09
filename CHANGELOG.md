@@ -2,6 +2,25 @@
 
 All notable changes to XakuGraph will be documented in this file.
 
+## [Unreleased] - Dual-Platform Migration (Desktop Native + Standalone Static Web)
+
+### Added
+- **Unified Processing Abstraction (`web/src/platform/`):** Platform-independent `ProcessingEngine` contract, capability classification (`PlatformCapabilities`), `EngineManager`, `JobProgressBar`, and shared cancellation (`AbortController`) across all 5 modules.
+- **Expanded Rust Core (`crates/xakugraph-core/`):** Portable implementations of vector inspection/ranking/pairwise matrices, numeric profiling, Pearson & tied Spearman correlation matrices, dual-Gram + block-subspace PCA (`subspace_eigen_top_k`), K-Means clustering, sliding-window text chunking, and 128D FNV-1a hash n-gram embeddings with optional `parallel` (Rayon) desktop acceleration and Python numerical parity suite (`benchmarks/verify_rust_parity.py`).
+- **WebAssembly Engine (`crates/xakugraph-wasm/` & `web/src/workers/`):** `wasm-bindgen` crate compiled to `wasm32-unknown-unknown` (`xakugraph_wasm_bg.wasm`), build scripts (`scripts/build-wasm.{ps1,sh}`), and ES Web Worker (`compute.worker.ts`) with transferable buffers and JavaScript fallback math.
+- **Standalone Browser Engine & Desktop Download CTA (`web/src/platform/browser/`, `Header.tsx`, `DesktopDownloadBanner.tsx`):** Client-side processing across all 5 studio modules using `xakugraph-wasm`, RFC4180 CSV/JSON/JSONL, `hyparquet` (`.parquet`), `fflate` (`.xlsx`), Canvas image descriptors, IndexedDB (`xakugraph_local_v1`) + OPFS storage with quota reporting, `xakugraph-project/v1` project export/import, bounded web ML limits (`Gradient Boosting` Desktop-only, `<=2,000` rows / `<=10` steps), and prominent **Download Desktop** links to GitHub Releases.
+- **Desktop Native Rust + Persistent Python Worker (`desktop/src-tauri/` & `backend/app/workers/`):** Direct native Rust vector Tauri IPC commands (`compute_vector_similarity_native`, `native_vector_similarity_full`, `native_vector_inspect`, `native_vector_search_inline`, `native_vector_matrix`), `PythonWorkerManager` spawning persistent NDJSON `stdio_worker` (`protocol_version: "1.0"`, cooperative cancellation, progress events, crash recovery/restart, temp-file staging), and unrestricted access across all 5 modules.
+- **Windows Production Distribution (`scripts/release.ps1`, `scripts/package-desktop.ps1`, `backend/xakugraph_worker.spec`, `desktop/src-tauri/`):**
+  - Switched PyInstaller bundling to reliable one-directory (`onedir`) worker packaging under `runtime/`, eliminating temp `_MEI` extraction overhead.
+  - Added explicit `Portable` vs. `Installed` storage isolation in Rust (`python_worker.rs`) and Python (`config.py`) so Portable archives persist `./data/` beside `XakuGraph.exe` (with isolated fallback on read-only paths), while Setup installs persist under `%APPDATA%\com.xakugraph.studio\data\` across upgrades/uninstalls.
+  - Added unified SemVer release orchestrator [`scripts/release.ps1`](scripts/release.ps1) generating `dist/v<Version>/XakuGraph_<Version>_x64_Setup.exe`, `XakuGraph_<Version>_x64_Portable.zip`, and verified `SHA256SUMS.txt` (NSIS Setup only, no MSI), synced with [`.github/workflows/release-desktop.yml`](.github/workflows/release-desktop.yml).
+- **Cloudflare Pages & Static Web Landing (`web/src/landing/`, `web/public/_headers`, `_redirects`):** Route-split web entry (`/`, `/download`, `/app/*`) with desktop bypass directly into `WorkspaceApp`, standalone web build mode (`npm run build:web`), desktop tree-shaking build mode (`vite build --mode desktop`), and deployment documentation (`docs/deployment/`).
+
+### Changed & Removed
+- **Removed FastAPI HTTP Layer:** Deleted unused FastAPI routes (`backend/app/main.py`, `backend/app/api/`), `web/src/platform/adapters/httpAdapter.ts`, `docs/api/`, and `fastapi`/`uvicorn`/`python-multipart`/`httpx` dependencies; migrated all backend tests and frontend Vitest suites to `dispatch_command` and `ProcessingEngine` mocks.
+- **Run-Only Dev Launchers & Selective Benchmark Ignoring:** Updated `scripts/dev.{ps1,sh}` to launch pre-built binaries/Vite without building or invoking HTTP servers, and ignored regenerated benchmark outputs (`benchmarks/post_migration_results.json`, `benchmarks/rust_core_results.json`) while keeping benchmark scripts (`*.py`) and `benchmarks/baseline_results.json` tracked.
+- Regenerated desktop icons (`desktop/src-tauri/icons/`) and web logo assets (`web/public/XakuGraph.{png,svg}`) from the updated `1024x1024` brand logo, added route-level `React.lazy` code splitting + Vite `manualChunks`, `PlotlyChart` rAF resize throttling, and lazy `pl.scan_parquet` pushdown (`DatasetAnalysisService.query_parquet_lazy`).
+
 ## [1.0.0] - Stable Release
 
 ### Changed

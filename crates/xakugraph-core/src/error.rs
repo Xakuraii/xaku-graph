@@ -10,4 +10,10 @@ pub enum VectorError {
 
     #[error("Cannot normalize vector with zero magnitude")]
     ZeroMagnitude,
+
+    #[error("Input contains NaN or infinite values")]
+    NonFiniteValue,
+
+    #[error("Invalid parameter: {0}")]
+    InvalidParameter(String),
 }

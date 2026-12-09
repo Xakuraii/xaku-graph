@@ -1,0 +1,10 @@
+{
+  "build": {
+    "beforeBuildCommand": "npm run build:desktop --prefix ../web"
+  },
+  "bundle": {
+    "resources": {
+      "runtime/**/*": "runtime/"
+    }
+  }
+}

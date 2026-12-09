@@ -201,7 +201,7 @@ export const RagCollectionBar: React.FC<RagCollectionBarProps> = ({
                         : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-300 dark:border-slate-700'
                     }`}
                   >
-                    {c.connector_type}: {c.available ? 'ready' : 'install .[rag]'}
+                    {c.connector_type}: {c.available ? 'ready' : 'click Download above'}
                   </span>
                 ))}
             </div>

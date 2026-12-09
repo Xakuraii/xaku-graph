@@ -9,6 +9,7 @@ import {
   ShieldCheck,
   Table,
 } from 'lucide-react';
+import { DesktopDownloadBanner } from '../../components/DesktopDownloadBanner';
 import { StatusBadge } from '../../components/StatusBadge';
 import { DatasetTabId, useDatasetExplorer } from '../../hooks/useDatasetExplorer';
 import { DatasetCorrelationsPanel } from './components/DatasetCorrelationsPanel';
@@ -96,6 +97,11 @@ export const DatasetExplorer: React.FC<DatasetExplorerProps> = ({ isDark = true 
         onSelect={selectDataset}
         onUpload={uploadFile}
         onDelete={deleteDataset}
+      />
+
+      <DesktopDownloadBanner
+        title="Browser Dataset Mode (Up to 50 MB In-Memory / IndexedDB)"
+        description="Download XakuGraph Desktop for disk-backed Polars & Parquet streaming across large tabular datasets."
       />
 
       {/* Sample Disclaimer */}

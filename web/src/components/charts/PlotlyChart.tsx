@@ -154,17 +154,23 @@ export const PlotlyChart: React.FC<PlotlyChartProps> = ({
     });
 
     let observer: ResizeObserver | null = null;
+    let rafId: number | null = null;
     if (typeof ResizeObserver !== 'undefined') {
       observer = new ResizeObserver(() => {
-        if (el) {
-          void Plotly.Plots.resize(el);
-        }
+        if (rafId !== null) cancelAnimationFrame(rafId);
+        rafId = requestAnimationFrame(() => {
+          rafId = null;
+          if (!disposed && el) {
+            void Plotly.Plots.resize(el);
+          }
+        });
       });
       observer.observe(el);
     }
 
     return () => {
       disposed = true;
+      if (rafId !== null) cancelAnimationFrame(rafId);
       observer?.disconnect();
     };
   }, [data, layout, config, isDark]);

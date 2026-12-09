@@ -1,7 +1,17 @@
+import { engineManager } from '../platform/engineManager';
+import { ApiError } from '../platform/errors';
 import {
+  ProcessingOptions,
+  RagArtifactImportPayload,
+} from '../platform/types';
+import {
+  AddonInstallResponse,
+  AddonPackId,
+  AddonPackInfo,
   CorrelationMatrixResponse,
   CorrelationMethod,
   CreateDatasetEmbeddingSpaceRequest,
+  CreateRagSandboxRequest,
   CreateTextEmbeddingSpaceRequest,
   DatasetDeleteResponse,
   DatasetDistributionsResponse,
@@ -15,6 +25,7 @@ import {
   EmbeddingSpaceDeleteResponse,
   EmbeddingSpaceListResponse,
   EmbeddingSpaceSummary,
+  ExternalConnectionConfig,
   HealthResponse,
   MlDeleteResponse,
   MlImportRequest,
@@ -24,17 +35,6 @@ import {
   PointInspectionResponse,
   ProjectionRequest,
   ProjectionResponse,
-  ReducerInfo,
-  VectorInspectRequest,
-  VectorInspectResponse,
-  VectorMatrixRequest,
-  VectorMatrixResponse,
-  VectorSearchRequest,
-  VectorSearchResponse,
-  VectorSimilarityRequest,
-  VectorSimilarityResponse,
-  CreateRagSandboxRequest,
-  ExternalConnectionConfig,
   RagCollectionInspectResponse,
   RagCollectionListResponse,
   RagCollectionSummary,
@@ -43,262 +43,269 @@ import {
   RagDeleteResponse,
   RagSearchRequest,
   RagSearchResponse,
+  ReducerInfo,
   VectorDbConnectorInfo,
+  VectorInspectRequest,
+  VectorInspectResponse,
+  VectorMatrixRequest,
+  VectorMatrixResponse,
+  VectorSearchRequest,
+  VectorSearchResponse,
+  VectorSimilarityRequest,
+  VectorSimilarityResponse,
 } from '../types/api';
 
-import { resolveApiBase } from './desktopBridge';
-
-export class ApiError extends Error {
-  constructor(public status: number, message: string) {
-    super(message);
-    this.name = 'ApiError';
-  }
-}
-
-async function request<T>(endpoint: string, options?: RequestInit): Promise<T> {
-  const url = `${resolveApiBase()}${endpoint}`;
-  const isFormData = typeof FormData !== 'undefined' && options?.body instanceof FormData;
-  const headers: HeadersInit = isFormData
-    ? { ...options?.headers }
-    : {
-        'Content-Type': 'application/json',
-        ...options?.headers,
-      };
-
-  try {
-    const response = await fetch(url, {
-      ...options,
-      headers,
-    });
-
-    if (!response.ok) {
-      let detail = `Request failed with status ${response.status}`;
-      try {
-        const errorJson = await response.json();
-        detail = errorJson.detail || detail;
-      } catch {
-        // Fallback to status message
-      }
-      throw new ApiError(response.status, detail);
-    }
-
-    return (await response.json()) as T;
-  } catch (err: unknown) {
-    if (err instanceof ApiError) {
-      throw err;
-    }
-    const message = err instanceof Error ? err.message : 'Network error or backend unreachable';
-    throw new ApiError(0, message);
-  }
-}
+export { ApiError };
 
 export const apiClient = {
-  getHealth: () => request<HealthResponse>('/health'),
+  getEngineMode: () => engineManager.getEngine().mode,
+  getCapabilities: () => engineManager.getCapabilities(),
+  cancelJob: (jobId: string) => engineManager.cancelJob(jobId),
 
-  listDatasets: () => request<DatasetListResponse>('/datasets'),
-  getSampleDataset: () => request<DatasetInspectionResponse>('/datasets/sample'),
-  getDataset: (datasetId: string) =>
-    request<DatasetInspectionResponse>(`/datasets/${encodeURIComponent(datasetId)}`),
+  getHealth: (options?: ProcessingOptions): Promise<HealthResponse> =>
+    engineManager.getEngine().getHealth(options),
 
-  uploadDataset: (file: File, name?: string) => {
-    const formData = new FormData();
-    formData.append('file', file);
-    if (name && name.trim().length > 0) {
-      formData.append('name', name.trim());
-    }
-    return request<DatasetInspectionResponse>('/datasets/upload', {
-      method: 'POST',
-      body: formData,
-    });
-  },
+  listDatasets: (options?: ProcessingOptions): Promise<DatasetListResponse> =>
+    engineManager.getEngine().listDatasets(options),
+  getSampleDataset: (options?: ProcessingOptions): Promise<DatasetInspectionResponse> =>
+    engineManager.getEngine().getSampleDataset(options),
+  getDataset: (datasetId: string, options?: ProcessingOptions): Promise<DatasetInspectionResponse> =>
+    engineManager.getEngine().getDataset(datasetId, options),
 
-  deleteDataset: (datasetId: string) =>
-    request<DatasetDeleteResponse>(`/datasets/${encodeURIComponent(datasetId)}`, {
-      method: 'DELETE',
-    }),
-
-  queryDatasetRows: (datasetId: string, query: DatasetRowsQuery = {}) => {
-    const params = new URLSearchParams();
-    if (query.search) params.set('search', query.search);
-    if (query.filter_col) params.set('filter_col', query.filter_col);
-    if (query.filter_value) params.set('filter_value', query.filter_value);
-    if (query.sort_by) params.set('sort_by', query.sort_by);
-    if (query.sort_desc !== undefined) params.set('sort_desc', String(query.sort_desc));
-    if (query.offset !== undefined) params.set('offset', String(query.offset));
-    if (query.limit !== undefined) params.set('limit', String(query.limit));
-
-    const qs = params.toString();
-    return request<DatasetRowsResponse>(
-      `/datasets/${encodeURIComponent(datasetId)}/rows${qs ? `?${qs}` : ''}`
-    );
-  },
-
-  getDatasetDistributions: (datasetId: string, bins = 15) =>
-    request<DatasetDistributionsResponse>(
-      `/datasets/${encodeURIComponent(datasetId)}/distributions?bins=${bins}`
+  uploadDataset: (
+    file: File,
+    name?: string,
+    options?: ProcessingOptions
+  ): Promise<DatasetInspectionResponse> =>
+    engineManager.runTracked(
+      `Ingesting ${file.name}`,
+      (opts) => engineManager.getEngine().uploadDataset(file, name, opts),
+      options
     ),
 
-  getDatasetQuality: (datasetId: string) =>
-    request<DatasetQualityResponse>(`/datasets/${encodeURIComponent(datasetId)}/quality`),
+  deleteDataset: (datasetId: string, options?: ProcessingOptions): Promise<DatasetDeleteResponse> =>
+    engineManager.getEngine().deleteDataset(datasetId, options),
 
-  getDatasetCorrelations: (datasetId: string, method: CorrelationMethod = 'pearson') =>
-    request<CorrelationMatrixResponse>(
-      `/datasets/${encodeURIComponent(datasetId)}/correlations?method=${method}`
+  queryDatasetRows: (
+    datasetId: string,
+    query: DatasetRowsQuery = {},
+    options?: ProcessingOptions
+  ): Promise<DatasetRowsResponse> =>
+    engineManager.getEngine().queryDatasetRows(datasetId, query, options),
+
+  getDatasetDistributions: (
+    datasetId: string,
+    bins = 15,
+    options?: ProcessingOptions
+  ): Promise<DatasetDistributionsResponse> =>
+    engineManager.getEngine().getDatasetDistributions(datasetId, bins, options),
+
+  getDatasetQuality: (
+    datasetId: string,
+    options?: ProcessingOptions
+  ): Promise<DatasetQualityResponse> =>
+    engineManager.getEngine().getDatasetQuality(datasetId, options),
+
+  getDatasetCorrelations: (
+    datasetId: string,
+    method: CorrelationMethod = 'pearson',
+    options?: ProcessingOptions
+  ): Promise<CorrelationMatrixResponse> =>
+    engineManager.getEngine().getDatasetCorrelations(datasetId, method, options),
+
+  computeSimilarity: (
+    payload: VectorSimilarityRequest,
+    options?: ProcessingOptions
+  ): Promise<VectorSimilarityResponse> =>
+    engineManager.getEngine().computeSimilarity(payload, options),
+
+  inspectVector: (
+    payload: VectorInspectRequest,
+    options?: ProcessingOptions
+  ): Promise<VectorInspectResponse> =>
+    engineManager.getEngine().inspectVector(payload, options),
+
+  searchVectors: (
+    payload: VectorSearchRequest,
+    options?: ProcessingOptions
+  ): Promise<VectorSearchResponse> =>
+    engineManager.getEngine().searchVectors(payload, options),
+
+  computeVectorMatrix: (
+    payload: VectorMatrixRequest,
+    options?: ProcessingOptions
+  ): Promise<VectorMatrixResponse> =>
+    engineManager.getEngine().computeVectorMatrix(payload, options),
+
+  listEmbeddingModels: (
+    modality?: EmbeddingModality,
+    options?: ProcessingOptions
+  ): Promise<EmbeddingModelInfo[]> =>
+    engineManager.getEngine().listEmbeddingModels(modality, options),
+
+  listReducers: (options?: ProcessingOptions): Promise<ReducerInfo[]> =>
+    engineManager.getEngine().listReducers(options),
+
+  listEmbeddingSpaces: (options?: ProcessingOptions): Promise<EmbeddingSpaceListResponse> =>
+    engineManager.getEngine().listEmbeddingSpaces(options),
+
+  createTextEmbeddingSpace: (
+    payload: CreateTextEmbeddingSpaceRequest,
+    options?: ProcessingOptions
+  ): Promise<EmbeddingSpaceSummary> =>
+    engineManager.runTracked(
+      `Generating text embeddings (${payload.model_id})`,
+      (opts) => engineManager.getEngine().createTextEmbeddingSpace(payload, opts),
+      options
     ),
 
-  computeSimilarity: (payload: VectorSimilarityRequest) =>
-    request<VectorSimilarityResponse>('/vectors/similarity', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
-
-  inspectVector: (payload: VectorInspectRequest) =>
-    request<VectorInspectResponse>('/vectors/inspect', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
-
-  searchVectors: (payload: VectorSearchRequest) =>
-    request<VectorSearchResponse>('/vectors/search', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
-
-  computeVectorMatrix: (payload: VectorMatrixRequest) =>
-    request<VectorMatrixResponse>('/vectors/matrix', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
-
-  listEmbeddingModels: (modality?: EmbeddingModality) =>
-    request<EmbeddingModelInfo[]>(
-      `/embeddings/models${modality ? `?modality=${modality}` : ''}`
+  createEmbeddingSpaceFromDataset: (
+    payload: CreateDatasetEmbeddingSpaceRequest,
+    options?: ProcessingOptions
+  ): Promise<EmbeddingSpaceSummary> =>
+    engineManager.runTracked(
+      `Embedding dataset column ${payload.text_column}`,
+      (opts) => engineManager.getEngine().createEmbeddingSpaceFromDataset(payload, opts),
+      options
     ),
 
-  listReducers: () => request<ReducerInfo[]>('/embeddings/reducers'),
-
-  listEmbeddingSpaces: () => request<EmbeddingSpaceListResponse>('/embeddings/spaces'),
-
-  createTextEmbeddingSpace: (payload: CreateTextEmbeddingSpaceRequest) =>
-    request<EmbeddingSpaceSummary>('/embeddings/spaces/text', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
-
-  createEmbeddingSpaceFromDataset: (payload: CreateDatasetEmbeddingSpaceRequest) =>
-    request<EmbeddingSpaceSummary>('/embeddings/spaces/from-dataset', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
-
-  createImageEmbeddingSpace: (name: string, modelId: string, files: File[]) => {
-    const formData = new FormData();
-    formData.append('name', name);
-    formData.append('model_id', modelId);
-    for (const file of files) {
-      formData.append('files', file);
-    }
-    return request<EmbeddingSpaceSummary>('/embeddings/spaces/image', {
-      method: 'POST',
-      body: formData,
-    });
-  },
-
-  deleteEmbeddingSpace: (spaceId: string) =>
-    request<EmbeddingSpaceDeleteResponse>(`/embeddings/spaces/${encodeURIComponent(spaceId)}`, {
-      method: 'DELETE',
-    }),
-
-  projectEmbeddingSpace: (spaceId: string, payload: ProjectionRequest) =>
-    request<ProjectionResponse>(
-      `/embeddings/spaces/${encodeURIComponent(spaceId)}/project`,
-      {
-        method: 'POST',
-        body: JSON.stringify(payload),
-      }
+  createImageEmbeddingSpace: (
+    name: string,
+    modelId: string,
+    files: File[],
+    options?: ProcessingOptions
+  ): Promise<EmbeddingSpaceSummary> =>
+    engineManager.runTracked(
+      `Generating image embeddings (${files.length} files)`,
+      (opts) => engineManager.getEngine().createImageEmbeddingSpace(name, modelId, files, opts),
+      options
     ),
 
-  inspectEmbeddingPoint: (spaceId: string, pointIndex: number, topK = 5) =>
-    request<PointInspectionResponse>(
-      `/embeddings/spaces/${encodeURIComponent(spaceId)}/points/${pointIndex}?top_k=${topK}`
+  deleteEmbeddingSpace: (
+    spaceId: string,
+    options?: ProcessingOptions
+  ): Promise<EmbeddingSpaceDeleteResponse> =>
+    engineManager.getEngine().deleteEmbeddingSpace(spaceId, options),
+
+  projectEmbeddingSpace: (
+    spaceId: string,
+    payload: ProjectionRequest,
+    options?: ProcessingOptions
+  ): Promise<ProjectionResponse> =>
+    engineManager.runTracked(
+      `Projecting embeddings (${payload.method.toUpperCase()} ${payload.dimensions}D)`,
+      (opts) => engineManager.getEngine().projectEmbeddingSpace(spaceId, payload, opts),
+      options
     ),
 
-  listRagConnectors: () => request<VectorDbConnectorInfo[]>('/rag/connectors'),
+  inspectEmbeddingPoint: (
+    spaceId: string,
+    pointIndex: number,
+    topK = 5,
+    options?: ProcessingOptions
+  ): Promise<PointInspectionResponse> =>
+    engineManager.getEngine().inspectEmbeddingPoint(spaceId, pointIndex, topK, options),
 
-  listRagCollections: () => request<RagCollectionListResponse>('/rag/collections'),
+  listRagConnectors: (options?: ProcessingOptions): Promise<VectorDbConnectorInfo[]> =>
+    engineManager.getEngine().listRagConnectors(options),
+
+  listRagCollections: (options?: ProcessingOptions): Promise<RagCollectionListResponse> =>
+    engineManager.getEngine().listRagCollections(options),
 
   inspectRagCollection: (
     collectionId: string,
-    params: { doc_id?: string; search?: string; offset?: number; limit?: number } = {}
-  ) => {
-    const sp = new URLSearchParams();
-    if (params.doc_id) sp.set('doc_id', params.doc_id);
-    if (params.search) sp.set('search', params.search);
-    if (params.offset !== undefined) sp.set('offset', String(params.offset));
-    if (params.limit !== undefined) sp.set('limit', String(params.limit));
-    const qs = sp.toString();
-    return request<RagCollectionInspectResponse>(
-      `/rag/collections/${encodeURIComponent(collectionId)}${qs ? `?${qs}` : ''}`
-    );
-  },
+    params: { doc_id?: string; search?: string; offset?: number; limit?: number } = {},
+    options?: ProcessingOptions
+  ): Promise<RagCollectionInspectResponse> =>
+    engineManager.getEngine().inspectRagCollection(collectionId, params, options),
 
-  listExternalRagCollections: (config: ExternalConnectionConfig) =>
-    request<RagCollectionListResponse>('/rag/external/collections', {
-      method: 'POST',
-      body: JSON.stringify(config),
-    }),
+  listExternalRagCollections: (
+    config: ExternalConnectionConfig,
+    options?: ProcessingOptions
+  ): Promise<RagCollectionListResponse> =>
+    engineManager.getEngine().listExternalRagCollections(config, options),
 
-  inspectExternalRagCollection: (config: ExternalConnectionConfig, offset = 0, limit = 50) =>
-    request<RagCollectionInspectResponse>(
-      `/rag/external/inspect?offset=${offset}&limit=${limit}`,
-      {
-        method: 'POST',
-        body: JSON.stringify(config),
-      }
+  inspectExternalRagCollection: (
+    config: ExternalConnectionConfig,
+    offset = 0,
+    limit = 50,
+    options?: ProcessingOptions
+  ): Promise<RagCollectionInspectResponse> =>
+    engineManager.getEngine().inspectExternalRagCollection(config, offset, limit, options),
+
+  createRagSandbox: (
+    payload: CreateRagSandboxRequest,
+    options?: ProcessingOptions
+  ): Promise<RagCollectionSummary> =>
+    engineManager.runTracked(
+      `Indexing RAG sandbox (${payload.name})`,
+      (opts) => engineManager.getEngine().createRagSandbox(payload, opts),
+      options
     ),
 
-  createRagSandbox: (payload: CreateRagSandboxRequest) =>
-    request<RagCollectionSummary>('/rag/sandbox', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
+  deleteRagSandbox: (
+    collectionId: string,
+    options?: ProcessingOptions
+  ): Promise<RagDeleteResponse> =>
+    engineManager.getEngine().deleteRagSandbox(collectionId, options),
 
-  deleteRagSandbox: (collectionId: string) =>
-    request<RagDeleteResponse>(`/rag/sandbox/${encodeURIComponent(collectionId)}`, {
-      method: 'DELETE',
-    }),
+  searchRag: (payload: RagSearchRequest, options?: ProcessingOptions): Promise<RagSearchResponse> =>
+    engineManager.getEngine().searchRag(payload, options),
 
-  searchRag: (payload: RagSearchRequest) =>
-    request<RagSearchResponse>('/rag/search', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
+  compareRag: (
+    payload: RagCompareRequest,
+    options?: ProcessingOptions
+  ): Promise<RagCompareResponse> =>
+    engineManager.getEngine().compareRag(payload, options),
 
-  compareRag: (payload: RagCompareRequest) =>
-    request<RagCompareResponse>('/rag/compare', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
+  importRagArtifact: async (
+    artifact: RagArtifactImportPayload,
+    options?: ProcessingOptions
+  ): Promise<RagCollectionSummary> => {
+    const engine = engineManager.getEngine();
+    if (!engine.importRagArtifact) {
+      throw new ApiError(501, 'RAG artifact import is not supported by the active engine.');
+    }
+    return engine.importRagArtifact(artifact, options);
+  },
 
-  listMlRuns: () => request<MlRunListResponse>('/ml/runs'),
+  listMlRuns: (options?: ProcessingOptions): Promise<MlRunListResponse> =>
+    engineManager.getEngine().listMlRuns(options),
 
-  getMlRun: (runId: string) =>
-    request<MlRunDetail>(`/ml/runs/${encodeURIComponent(runId)}`),
+  getMlRun: (runId: string, options?: ProcessingOptions): Promise<MlRunDetail> =>
+    engineManager.getEngine().getMlRun(runId, options),
 
-  trainMlModel: (payload: MlTrainRequest) =>
-    request<MlRunDetail>('/ml/train', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
+  trainMlModel: (payload: MlTrainRequest, options?: ProcessingOptions): Promise<MlRunDetail> =>
+    engineManager.runTracked(
+      `Training ${payload.algorithm} (${payload.task_type})`,
+      (opts) => engineManager.getEngine().trainMlModel(payload, opts),
+      options
+    ),
 
-  importMlRun: (payload: MlImportRequest) =>
-    request<MlRunDetail>('/ml/import', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
+  importMlRun: (payload: MlImportRequest, options?: ProcessingOptions): Promise<MlRunDetail> =>
+    engineManager.getEngine().importMlRun(payload, options),
 
-  deleteMlRun: (runId: string) =>
-    request<MlDeleteResponse>(`/ml/runs/${encodeURIComponent(runId)}`, {
-      method: 'DELETE',
-    }),
+  deleteMlRun: (runId: string, options?: ProcessingOptions): Promise<MlDeleteResponse> =>
+    engineManager.getEngine().deleteMlRun(runId, options),
+
+  listAddons: async (options?: ProcessingOptions): Promise<AddonPackInfo[]> => {
+    const engine = engineManager.getEngine();
+    if (!engine.listAddons) return [];
+    return engine.listAddons(options);
+  },
+
+  installAddon: async (
+    packId: AddonPackId,
+    options?: ProcessingOptions
+  ): Promise<AddonInstallResponse> => {
+    const engine = engineManager.getEngine();
+    if (!engine.installAddon) {
+      throw new ApiError(501, 'Optional Desktop add-ons cannot be installed on this platform.');
+    }
+    return engineManager.runTracked(
+      `Installing optional pack (${packId})`,
+      (opts) => engine.installAddon!(packId, opts),
+      options
+    );
+  },
 };

@@ -1,6 +1,12 @@
 [workspace]
 members = [
     "crates/xakugraph-core",
+    "crates/xakugraph-wasm",
     "desktop/src-tauri",
 ]
 resolver = "2"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

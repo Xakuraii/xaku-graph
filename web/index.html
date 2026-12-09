@@ -5,22 +5,48 @@
     <link rel="icon" type="image/svg+xml" href="/XakuGraph.svg" />
     <link rel="alternate icon" type="image/png" href="/XakuGraph.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>XakuGraph — Local-first Data & AI Visualization Studio</title>
-    <script>
-      (function () {
-        try {
-          var saved = localStorage.getItem('theme');
-          if (saved === 'light') {
-            document.documentElement.classList.remove('dark');
-          } else {
-            document.documentElement.classList.add('dark');
-          }
-        } catch (e) {}
-      })();
-    </script>
+    <meta name="theme-color" content="#16A36A" />
+    <title>XakuGraph — Explore Data. Understand Intelligence.</title>
+    <meta
+      name="description"
+      content="Open-source, local-first Data & AI Visualization Studio for datasets, embeddings, vector spaces, RAG retrieval inspection, and machine learning — powered by Rust, Python, and WebAssembly."
+    />
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="XakuGraph · Xaku Projects" />
+    <meta property="og:title" content="XakuGraph — Local-First Data & AI Visualization Studio" />
+    <meta
+      property="og:description"
+      content="Explore datasets, embeddings, high-dimensional vectors, RAG retrieval pipelines, and machine learning evaluations locally via Rust, Python, and WebAssembly."
+    />
+    <meta property="og:image" content="/og-image.png" />
+
+    <!-- Twitter / Social Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="XakuGraph — Local-First Data & AI Visualization Studio" />
+    <meta
+      name="twitter:description"
+      content="Open-source, privacy-focused visualization studio powered by Rust, Python, and WebAssembly."
+    />
+    <meta name="twitter:image" content="/og-image.png" />
+
+    <script src="/theme-init.js"></script>
   </head>
   <body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased selection:bg-brand-500 selection:text-white min-h-screen">
     <div id="root"></div>
+    <noscript>
+      <div style="max-width:720px;margin:48px auto;padding:24px;font-family:system-ui,sans-serif;line-height:1.6;">
+        <h1>XakuGraph — Local-First Data &amp; AI Visualization Studio</h1>
+        <p>
+          XakuGraph is an open-source, local-first Data &amp; AI Visualization Studio from Xaku
+          Projects for datasets, embeddings, vector similarity, RAG pipelines, and machine
+          learning. JavaScript must be enabled to run interactive visualizations in the browser, or
+          download XakuGraph Desktop from
+          <a href="https://github.com/Xakuraii/xaku-graph/releases">GitHub Releases</a>.
+        </p>
+      </div>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

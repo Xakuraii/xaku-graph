@@ -1,0 +1,96 @@
+name: Build & Package XakuGraph Desktop (Windows)
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Semantic release version (must match workspace manifests, e.g. 1.0.0)
+        required: true
+        default: '1.0.0'
+      publish_release:
+        description: Attach finalized artifacts to a GitHub Release (requires tag release flow)
+        type: boolean
+        required: false
+        default: false
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Determine release version
+        id: meta
+        shell: pwsh
+        run: |
+          if ("${{ github.ref }}".StartsWith("refs/tags/v")) {
+            $ver = "${{ github.ref_name }}".TrimStart("v")
+          } else {
+            $ver = "${{ inputs.version }}"
+          }
+          if ($ver -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') {
+            throw "Invalid release version '$ver'"
+          }
+          "version=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: web/package-lock.json
+
+      - name: Setup Python 3.12 & uv
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Setup Rust stable + wasm32 target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install wasm-bindgen-cli & tauri-cli
+        run: |
+          cargo install wasm-bindgen-cli --version 0.2.130 --locked
+          cargo install tauri-cli --version "^2.0" --locked
+
+      - name: Install Python backend & PyInstaller
+        shell: pwsh
+        run: |
+          pip install uv
+          cd backend
+          uv venv --python 3.12 .venv
+          uv pip install -e ".[dev]" pyinstaller
+
+      - name: Install frontend dependencies
+        run: cd web && npm ci
+
+      - name: Run unified Windows x64 release build & verification
+        shell: pwsh
+        run: ./scripts/release.ps1 -Version "${{ steps.meta.outputs.version }}"
+
+      - name: Upload Windows release artifacts (Setup, Portable, SHA256SUMS)
+        uses: actions/upload-artifact@v4
+        with:
+          name: xakugraph-desktop-v${{ steps.meta.outputs.version }}-win-x64
+          path: |
+            dist/v${{ steps.meta.outputs.version }}/XakuGraph_${{ steps.meta.outputs.version }}_x64_Setup.exe
+            dist/v${{ steps.meta.outputs.version }}/XakuGraph_${{ steps.meta.outputs.version }}_x64_Portable.zip
+            dist/v${{ steps.meta.outputs.version }}/SHA256SUMS.txt
+
+      - name: Attach Setup, Portable & Checksums to GitHub Release (tagged release only)
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish_release)
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/v${{ steps.meta.outputs.version }}/XakuGraph_${{ steps.meta.outputs.version }}_x64_Setup.exe
+            dist/v${{ steps.meta.outputs.version }}/XakuGraph_${{ steps.meta.outputs.version }}_x64_Portable.zip
+            dist/v${{ steps.meta.outputs.version }}/SHA256SUMS.txt

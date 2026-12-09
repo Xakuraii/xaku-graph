@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiClient } from '../services/apiClient';
 import {
   CorrelationMatrixResponse,
@@ -68,17 +68,34 @@ export function useDatasetExplorer() {
     }
   }, []);
 
+  const rowsReqSeqRef = useRef(0);
+  const rowsAbortRef = useRef<AbortController | null>(null);
+
   const loadRows = useCallback(
     async (datasetId: string, query: DatasetRowsQuery) => {
+      rowsAbortRef.current?.abort();
+      const controller = new AbortController();
+      rowsAbortRef.current = controller;
+      const reqId = ++rowsReqSeqRef.current;
+
       setLoadingAnalysis(true);
       setError(null);
       try {
-        const data = await apiClient.queryDatasetRows(datasetId, query);
-        setRowsData(data);
+        const data = await apiClient.queryDatasetRows(datasetId, query, {
+          signal: controller.signal,
+        });
+        if (reqId === rowsReqSeqRef.current) {
+          setRowsData(data);
+        }
       } catch (err: unknown) {
+        if (controller.signal.aborted || reqId !== rowsReqSeqRef.current) {
+          return;
+        }
         setError(err instanceof Error ? err.message : 'Failed to query dataset rows');
       } finally {
-        setLoadingAnalysis(false);
+        if (reqId === rowsReqSeqRef.current) {
+          setLoadingAnalysis(false);
+        }
       }
     },
     []

@@ -1,6 +1,6 @@
 # ADR-0008: Tauri 2 Desktop Backend Lifecycle & Dynamic API Bridge
 
-- **Status:** Accepted
+- **Status:** Superseded by [ADR-0009](ADR-0009-dual-platform-rust-wasm-and-python-worker.md) (`uvicorn` HTTP daemon & `ensure_backend_running` replaced by native Rust IPC + persistent `stdio_worker`)
 - **Date:** 2026-11-21
 - **Phase:** 7 (Windows Desktop Application)
 

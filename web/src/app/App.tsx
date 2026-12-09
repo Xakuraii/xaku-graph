@@ -1,18 +1,33 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { Header } from '../components/Header';
-import { AppLayout, NavModuleId } from '../layouts/AppLayout';
-import { StudioOverview } from '../features/overview/StudioOverview';
-import { DatasetExplorer } from '../features/datasets/DatasetExplorer';
-import { VectorExplorer } from '../features/vectors/VectorExplorer';
-import { EmbeddingExplorer } from '../features/embeddings/EmbeddingExplorer';
-import { RagExplorer } from '../features/rag/RagExplorer';
-import { MlExplorer } from '../features/machine-learning/MlExplorer';
-import { apiClient } from '../services/apiClient';
+import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
+import type { NavModuleId } from '../layouts/AppLayout';
+import { isTauriDesktop } from '../services/desktopBridge';
 import {
-  ensureDesktopBackendRunning,
-  isTauriDesktop,
-} from '../services/desktopBridge';
-import { HealthResponse } from '../types/api';
+  AppRoute,
+  getRouteTitle,
+  moduleToPath,
+  navigateTo,
+  parsePathname,
+} from './router';
+
+const DESKTOP_ONLY_BUNDLE =
+  typeof __XAKU_DESKTOP_ONLY__ !== 'undefined' && __XAKU_DESKTOP_ONLY__;
+
+const LandingPage = DESKTOP_ONLY_BUNDLE
+  ? null
+  : lazy(() => import('../landing/LandingPage'));
+const WorkspaceApp = lazy(() => import('./WorkspaceApp'));
+
+const ShellFallback: React.FC = () => (
+  <div
+    className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-300"
+    aria-busy="true"
+  >
+    <div className="flex items-center space-x-3 text-sm font-medium">
+      <span className="w-2.5 h-2.5 rounded-full bg-brand-600 animate-pulse" />
+      <span>Loading XakuGraph...</span>
+    </div>
+  </div>
+);
 
 function getInitialTheme(): boolean {
   try {
@@ -25,12 +40,20 @@ function getInitialTheme(): boolean {
   return document.documentElement.classList.contains('dark');
 }
 
+function resolveCurrentRoute(): AppRoute {
+  const pathname = typeof window !== 'undefined' ? window.location.pathname : '/';
+  return parsePathname(pathname, isTauriDesktop());
+}
+
 export const App: React.FC = () => {
-  const [activeModule, setActiveModule] = useState<NavModuleId>('overview');
-  const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
-  const [health, setHealth] = useState<HealthResponse | null>(null);
-  const [loadingHealth, setLoadingHealth] = useState<boolean>(true);
+  const [route, setRoute] = useState<AppRoute>(resolveCurrentRoute);
   const [isDark, setIsDark] = useState<boolean>(getInitialTheme);
+
+  useEffect(() => {
+    const syncRoute = () => setRoute(resolveCurrentRoute());
+    window.addEventListener('popstate', syncRoute);
+    return () => window.removeEventListener('popstate', syncRoute);
+  }, []);
 
   useEffect(() => {
     if (isDark) {
@@ -40,37 +63,9 @@ export const App: React.FC = () => {
     }
   }, [isDark]);
 
-  const checkHealth = useCallback(async () => {
-    try {
-      const data = await apiClient.getHealth();
-      setHealth(data);
-    } catch {
-      if (isTauriDesktop()) {
-        try {
-          await ensureDesktopBackendRunning();
-          const data = await apiClient.getHealth();
-          setHealth(data);
-          return;
-        } catch {
-          // Backend auto-recovery failed; fall through to disconnected state
-        }
-      }
-      setHealth(null);
-    } finally {
-      setLoadingHealth(false);
-    }
-  }, []);
-
   useEffect(() => {
-    void checkHealth();
-    const interval = setInterval(() => void checkHealth(), 15000);
-    return () => clearInterval(interval);
-  }, [checkHealth]);
-
-  const handleRetryBackend = useCallback(() => {
-    setLoadingHealth(true);
-    void checkHealth();
-  }, [checkHealth]);
+    document.title = getRouteTitle(route);
+  }, [route]);
 
   const handleThemeChange = useCallback((nextTheme: 'light' | 'dark') => {
     const nextIsDark = nextTheme === 'dark';
@@ -82,55 +77,51 @@ export const App: React.FC = () => {
     }
   }, []);
 
-  const renderModuleContent = () => {
-    switch (activeModule) {
-      case 'overview':
-        return (
-          <StudioOverview
-            health={health}
-            onNavigate={(mod) => setActiveModule(mod)}
-          />
-        );
-      case 'datasets':
-        return <DatasetExplorer isDark={isDark} />;
-      case 'vectors':
-        return <VectorExplorer isDark={isDark} />;
-      case 'embeddings':
-        return <EmbeddingExplorer isDark={isDark} />;
-      case 'rag':
-        return <RagExplorer isDark={isDark} />;
-      case 'ml':
-        return <MlExplorer isDark={isDark} />;
-      default:
-        return (
-          <StudioOverview
-            health={health}
-            onNavigate={(mod) => setActiveModule(mod)}
-          />
-        );
+  const handleSelectModule = useCallback((mod: NavModuleId) => {
+    if (isTauriDesktop()) {
+      setRoute({ kind: 'workspace', module: mod });
+      return;
     }
-  };
+    navigateTo(moduleToPath(mod));
+  }, []);
+
+  const handleLaunchApp = useCallback((mod?: NavModuleId) => {
+    const targetPath = moduleToPath(mod ?? 'overview');
+    navigateTo(targetPath);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0 });
+    }
+  }, []);
+
+  const handleNavigateHome = useCallback(() => {
+    if (isTauriDesktop()) return;
+    navigateTo('/');
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0 });
+    }
+  }, []);
+
+  const desktop = DESKTOP_ONLY_BUNDLE || isTauriDesktop();
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
-      <Header
-        health={health}
-        loading={loadingHealth}
-        isDark={isDark}
-        onThemeChange={handleThemeChange}
-        mobileMenuOpen={mobileMenuOpen}
-        onToggleMobileMenu={() => setMobileMenuOpen((prev) => !prev)}
-        onRetryBackend={isTauriDesktop() ? handleRetryBackend : undefined}
-      />
-      <AppLayout
-        activeModule={activeModule}
-        onSelectModule={setActiveModule}
-        mobileMenuOpen={mobileMenuOpen}
-        onCloseMobileMenu={() => setMobileMenuOpen(false)}
-      >
-        {renderModuleContent()}
-      </AppLayout>
-    </div>
+    <Suspense fallback={<ShellFallback />}>
+      {desktop || route.kind === 'workspace' || !LandingPage ? (
+        <WorkspaceApp
+          activeModule={route.kind === 'workspace' ? route.module : 'overview'}
+          onSelectModule={handleSelectModule}
+          isDark={isDark}
+          onThemeChange={handleThemeChange}
+          onNavigateHome={desktop ? undefined : handleNavigateHome}
+        />
+      ) : (
+        <LandingPage
+          isDark={isDark}
+          onThemeChange={handleThemeChange}
+          onLaunchApp={handleLaunchApp}
+          initialScrollTarget={route.scrollTarget}
+        />
+      )}
+    </Suspense>
   );
 };
 

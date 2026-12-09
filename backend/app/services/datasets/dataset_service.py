@@ -338,6 +338,51 @@ class DatasetService:
         )
         return summary, df
 
+    def query_dataset_rows(
+        self,
+        dataset_id: str,
+        search: str | None = None,
+        filter_col: str | None = None,
+        filter_value: str | None = None,
+        sort_by: str | None = None,
+        sort_desc: bool = False,
+        offset: int = 0,
+        limit: int = 50,
+    ):
+        """Query rows using lazy Parquet pushdown when processed Parquet is available."""
+        from app.services.datasets.analysis_service import DatasetAnalysisService
+
+        if dataset_id != SAMPLE_DATASET_ID:
+            record = self._repo.get(dataset_id)
+            if record is None:
+                raise DatasetNotFoundError(f"Dataset '{dataset_id}' not found.")
+            processed_path = validate_safe_path(settings.PROCESSED_DIR, Path(record.processed_path))
+            if processed_path.exists():
+                return DatasetAnalysisService.query_parquet_lazy(
+                    parquet_path=processed_path,
+                    dataset_id=dataset_id,
+                    search=search,
+                    filter_col=filter_col,
+                    filter_value=filter_value,
+                    sort_by=sort_by,
+                    sort_desc=sort_desc,
+                    offset=offset,
+                    limit=limit,
+                )
+
+        _, df = self.load_dataframe(dataset_id)
+        return DatasetAnalysisService.query_rows(
+            df=df,
+            dataset_id=dataset_id,
+            search=search,
+            filter_col=filter_col,
+            filter_value=filter_value,
+            sort_by=sort_by,
+            sort_desc=sort_desc,
+            offset=offset,
+            limit=limit,
+        )
+
     def get_dataset(self, dataset_id: str) -> DatasetInspectionResponse:
         if dataset_id == SAMPLE_DATASET_ID:
             return self.load_sample_dataset()
