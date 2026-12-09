@@ -4904,6 +4904,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "xakugraph-wasm"
+version = "1.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "wasm-bindgen",
+ "xakugraph-core",
+]
+
+[[package]]
 name = "yoke"
 version = "0.8.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
