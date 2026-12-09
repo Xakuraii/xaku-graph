@@ -12,6 +12,7 @@ import {
   FileSpreadsheet,
   Download,
 } from 'lucide-react';
+import { DesktopAddonsPanel } from '../../components/DesktopAddonsPanel';
 import { DESKTOP_DOWNLOAD_URL } from '../../components/DesktopDownloadBanner';
 import { DatasetSummary, HealthResponse } from '../../types/api';
 import { PlatformCapabilities } from '../../platform/types';
@@ -380,6 +381,9 @@ export const StudioOverview: React.FC<StudioOverviewProps> = ({
           </div>
         </div>
       )}
+
+      {/* Optional Desktop Extension Packs (Desktop only; hidden in browser) */}
+      <DesktopAddonsPanel showWhenInstalled={true} dismissible={false} />
 
       {/* Engine Status & System Info */}
       {health && (

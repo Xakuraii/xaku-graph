@@ -5,6 +5,9 @@ import {
   RagArtifactImportPayload,
 } from '../platform/types';
 import {
+  AddonInstallResponse,
+  AddonPackId,
+  AddonPackInfo,
   CorrelationMatrixResponse,
   CorrelationMethod,
   CreateDatasetEmbeddingSpaceRequest,
@@ -284,4 +287,25 @@ export const apiClient = {
 
   deleteMlRun: (runId: string, options?: ProcessingOptions): Promise<MlDeleteResponse> =>
     engineManager.getEngine().deleteMlRun(runId, options),
+
+  listAddons: async (options?: ProcessingOptions): Promise<AddonPackInfo[]> => {
+    const engine = engineManager.getEngine();
+    if (!engine.listAddons) return [];
+    return engine.listAddons(options);
+  },
+
+  installAddon: async (
+    packId: AddonPackId,
+    options?: ProcessingOptions
+  ): Promise<AddonInstallResponse> => {
+    const engine = engineManager.getEngine();
+    if (!engine.installAddon) {
+      throw new ApiError(501, 'Optional Desktop add-ons cannot be installed on this platform.');
+    }
+    return engineManager.runTracked(
+      `Installing optional pack (${packId})`,
+      (opts) => engine.installAddon!(packId, opts),
+      options
+    );
+  },
 };

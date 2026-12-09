@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { AlertCircle, FileSearch, GitCompare, Info, RefreshCw, Search } from 'lucide-react';
+import { DesktopAddonsPanel } from '../../components/DesktopAddonsPanel';
 import { DesktopDownloadBanner } from '../../components/DesktopDownloadBanner';
 import { StatusBadge } from '../../components/StatusBadge';
 import { RagTabId, useRagExplorer } from '../../hooks/useRagExplorer';
@@ -117,6 +118,8 @@ export const RagExplorer: React.FC<RagExplorerProps> = ({ isDark = true }) => {
         title="Browser RAG Mode (Local Sandboxes, Imported Artifacts & CORS Qdrant)"
         description="Native local ChromaDB directories and non-CORS vector databases require XakuGraph Desktop."
       />
+
+      <DesktopAddonsPanel packId="rag_connectors" onInstalled={() => void refresh()} />
 
       {showSandboxBuilder && (
         <RagSandboxBuilder

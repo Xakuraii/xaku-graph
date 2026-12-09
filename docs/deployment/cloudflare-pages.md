@@ -17,9 +17,9 @@ npm run build:web
 
 Key generated outputs in `web/dist/`:
 - `index.html`, `theme-init.js`, `_redirects`, `_headers`
-- `assets/xakugraph_wasm_bg-*.wasm` (~242 kB raw, ~89 KiB gzipped)
+- `assets/xakugraph_wasm_bg-*.wasm` (~242 kB raw, ~91 KB gzipped)
 - `assets/compute.worker-*.js` (ES module Web Worker)
-- Code-split UI and `plotly` chunks (largest chunk `plotly-*.js` is ~4.7 MB raw, well below Cloudflare Pages' **25 MiB** per-file limit)
+- Code-split UI and `plotly` chunks (largest chunk `plotly-*.js` is ~4.8 MB raw, well below Cloudflare Pages' **25 MB** per-file limit)
 
 ## 2. Cloudflare Pages Dashboard Configuration
 

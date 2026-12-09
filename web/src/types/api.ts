@@ -692,3 +692,28 @@ export interface MlDeleteResponse {
   run_id: string;
   message: string;
 }
+
+export type AddonPackId = 'ml_suite' | 'rag_connectors';
+
+export interface AddonPackInfo {
+  id: AddonPackId;
+  title: string;
+  summary: string;
+  details: string;
+  unlocks: string[];
+  packages: string[];
+  download_size_mb: number;
+  disk_size_mb: number;
+  download_size_label: string;
+  disk_size_label: string;
+  installed_size_mb?: number | null;
+  installed: boolean;
+  can_install: boolean;
+  install_blocked_reason?: string | null;
+}
+
+export interface AddonInstallResponse {
+  pack: AddonPackInfo;
+  installed_now: boolean;
+  message: string;
+}

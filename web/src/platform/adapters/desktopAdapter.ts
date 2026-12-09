@@ -1,4 +1,7 @@
 import {
+  AddonInstallResponse,
+  AddonPackId,
+  AddonPackInfo,
   CorrelationMatrixResponse,
   CorrelationMethod,
   CreateDatasetEmbeddingSpaceRequest,
@@ -112,7 +115,8 @@ async function invokeNative<T>(cmd: string, args?: Record<string, unknown>): Pro
 async function workerCall<T>(
   method: string,
   params: Record<string, unknown> = {},
-  options?: ProcessingOptions
+  options?: ProcessingOptions,
+  timeoutMs = 180_000
 ): Promise<T> {
   const invoke = getInvoke();
   if (!invoke) {
@@ -138,7 +142,7 @@ async function workerCall<T>(
       method,
       params,
       jobId: jobId ?? null,
-      timeoutMs: 180_000,
+      timeoutMs,
     });
     if (res === undefined) {
       throw new ApiError(503, `Desktop Python worker returned no payload for '${method}'.`);
@@ -468,6 +472,17 @@ export class DesktopProcessingAdapter implements ProcessingEngine {
 
   deleteMlRun(runId: string, options?: ProcessingOptions): Promise<MlDeleteResponse> {
     return workerCall('ml.delete_run', { run_id: runId }, options);
+  }
+
+  listAddons(options?: ProcessingOptions): Promise<AddonPackInfo[]> {
+    return workerCall('addons.list', {}, options);
+  }
+
+  installAddon(
+    packId: AddonPackId,
+    options?: ProcessingOptions
+  ): Promise<AddonInstallResponse> {
+    return workerCall('addons.install', { pack_id: packId }, options, 600_000);
   }
 }
 

@@ -35,6 +35,12 @@ from app.schemas.vector import (
     VectorSearchRequest,
     VectorSimilarityRequest,
 )
+from app.services.addons.addon_service import (
+    AddonCancelledError,
+    AddonInstallError,
+    addon_service,
+    ensure_addons_path_registered,
+)
 from app.services.datasets.analysis_service import DatasetAnalysisService
 from app.services.datasets.dataset_service import (
     DatasetNotFoundError,
@@ -164,6 +170,7 @@ def dispatch_command(
 ) -> Any:
     """Execute a processing command against XakuGraph application services."""
     args = params or {}
+    ensure_addons_path_registered()
 
     try:
         _check_cancelled(cancel_event)
@@ -172,6 +179,19 @@ def dispatch_command(
 
         if method == "worker.unload_idle_models":
             return _unload_idle_models()
+
+        if method == "addons.list":
+            return _dump(addon_service.list_packs())
+
+        if method == "addons.install":
+            pack_id = str(args.get("pack_id", ""))
+            return _dump(
+                addon_service.install_pack(
+                    pack_id,
+                    cancel_event=cancel_event,
+                    progress_cb=progress_cb,
+                )
+            )
 
         # --- Datasets ---
         if method == "datasets.list":
@@ -464,7 +484,7 @@ def dispatch_command(
 
         raise WorkerDispatchError("UNKNOWN_METHOD", f"Unsupported worker method '{method}'", 400)
 
-    except JobCancelledError as err:
+    except (JobCancelledError, AddonCancelledError) as err:
         raise WorkerDispatchError("CANCELLED", str(err), 499) from err
     except (
         DatasetNotFoundError,
@@ -492,6 +512,7 @@ def dispatch_command(
         PathSecurityError,
         ModalityMismatchError,
         MlTrainingError,
+        AddonInstallError,
         ValueError,
         KeyError,
     ) as err:

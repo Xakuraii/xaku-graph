@@ -1,5 +1,6 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { DesktopAddonsPanel } from '../src/components/DesktopAddonsPanel';
 import { Header } from '../src/components/Header';
 import { DESKTOP_DOWNLOAD_URL } from '../src/components/DesktopDownloadBanner';
 import { browserProcessingAdapter } from '../src/platform/adapters/browserAdapter';
@@ -156,5 +157,86 @@ describe('Platform Engine & Capability Detection', () => {
       />
     );
     expect(screen.queryByRole('link', { name: /Download Desktop/i })).not.toBeInTheDocument();
+  });
+
+  it('renders DesktopAddonsPanel only on Desktop, displays MB/GB sizes, and triggers install on click', async () => {
+    const installMock = vi.fn().mockResolvedValue({
+      pack: {
+        id: 'ml_suite',
+        title: 'Optional AI & UMAP Pack',
+        summary: 'Adds UMAP and neural embeddings.',
+        details: 'Optional pack.',
+        unlocks: ['UMAP 2D & 3D manifold projection'],
+        packages: ['umap-learn>=0.5.6'],
+        download_size_mb: 220,
+        disk_size_mb: 950,
+        download_size_label: '~220 MB download',
+        disk_size_label: '842 MB installed',
+        installed_size_mb: 842,
+        installed: true,
+        can_install: true,
+      },
+      installed_now: true,
+      message: 'Optional AI & UMAP Pack installed successfully (842 MB installed).',
+    });
+
+    const listMock = vi
+      .fn()
+      .mockResolvedValueOnce([
+        {
+          id: 'ml_suite',
+          title: 'Optional AI & UMAP Pack',
+          summary: 'Adds UMAP manifold projection plus offline neural text and image embeddings.',
+          details: 'Core features already work without it.',
+          unlocks: ['UMAP 2D & 3D manifold projection'],
+          packages: ['umap-learn>=0.5.6', 'torch>=2.4.0'],
+          download_size_mb: 220,
+          disk_size_mb: 950,
+          download_size_label: '~220 MB download',
+          disk_size_label: '~950 MB disk space',
+          installed: false,
+          can_install: true,
+        },
+      ])
+      .mockResolvedValueOnce([
+        {
+          id: 'ml_suite',
+          title: 'Optional AI & UMAP Pack',
+          summary: 'Adds UMAP manifold projection plus offline neural text and image embeddings.',
+          details: 'Core features already work without it.',
+          unlocks: ['UMAP 2D & 3D manifold projection'],
+          packages: ['umap-learn>=0.5.6', 'torch>=2.4.0'],
+          download_size_mb: 220,
+          disk_size_mb: 950,
+          download_size_label: '~220 MB download',
+          disk_size_label: '842 MB installed',
+          installed_size_mb: 842,
+          installed: true,
+          can_install: true,
+        },
+      ]);
+
+    const onInstalled = vi.fn();
+    engineManager.setEngine({
+      ...browserProcessingAdapter,
+      mode: 'desktop',
+      listAddons: listMock,
+      installAddon: installMock,
+    } as unknown as ProcessingEngine);
+
+    render(<DesktopAddonsPanel packId="ml_suite" onInstalled={onInstalled} />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Optional AI & UMAP Pack')).toBeInTheDocument();
+      expect(screen.getByText(/~220 MB download/i)).toBeInTheDocument();
+      expect(screen.getByText(/~950 MB disk space/i)).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Download & Install/i }));
+
+    await waitFor(() => {
+      expect(installMock).toHaveBeenCalledWith('ml_suite', expect.any(Object));
+      expect(onInstalled).toHaveBeenCalledWith('ml_suite');
+    });
   });
 });

@@ -35,7 +35,7 @@ Measured on the local development workstation before and after the dual-platform
 
 ## 2. Dataset Query Execution (`50,000` rows x `10` columns Parquet)
 
-Measured on a synthetic `3,048.16 KiB` Parquet fixture (`filter_col="category"`, `filter_value="alpha"`, `sort_by="f1"`, `sort_desc=True`, `offset=100`, `limit=50`, 7 iterations):
+Measured on a synthetic `3.12 MB` (`3,121 KB`) Parquet fixture (`filter_col="category"`, `filter_value="alpha"`, `sort_by="f1"`, `sort_desc=True`, `offset=100`, `limit=50`, 7 iterations):
 
 | Query Strategy | Median (ms) | Mean (ms) | Min (ms) | Max (ms) |
 |---|---:|---:|---:|---:|
@@ -68,11 +68,11 @@ Before Phase 7, Vite emitted a single monolithic bundle chunk containing React, 
 | Metric | Baseline (Single Bundle) | Post-Migration (Code-Split) |
 |---|---:|---:|
 | JS Chunk Count | `1` | `14` |
-| Initial Entry Chunk (`index-*.js`) — Vite kB (`1000 B`) | `5,256.71 kB` raw / `1,598.62 kB` gzip | `164.20 kB` raw / `50.21 kB` gzip (`160.37 KiB` / `48.83 KiB`) |
+| Initial Entry Chunk (`index-*.js`) — decimal KB/MB (`1000 B`) | `5,256.71 kB` raw / `1,598.62 kB` gzip | `164.20 kB` raw / `50.21 kB` gzip |
 | `react-vendor` Shared Chunk | Bundled in entry | `133.93 kB` raw / `43.13 kB` gzip |
 | Individual Lazy Explorer Chunks (`Vector`, `Embedding`, `ML`, `RAG`, `Dataset`) | Bundled in entry | `34.62 kB – 52.28 kB` raw each (`7.49 – 11.35 kB` gzip) |
 | Lazy `plotly` Chart Chunk | Bundled in entry | `4,799.59 kB` raw / `1,484.05 kB` gzip |
-| Browser WASM Binary (`xakugraph_wasm_bg-*.wasm`) | None | `241.79 kB` raw (`236.12 KiB` / `89.19 KiB` gzip) |
+| Browser WASM Binary (`xakugraph_wasm_bg-*.wasm`) | None | `241.79 kB` raw |
 
 Initial entry JS download dropped from **`1,598.62 kB` gzip to `50.21 kB` gzip** (**~96.9% reduction** on initial bootstrap before loading chart or explorer chunks on demand).
 

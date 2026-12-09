@@ -163,7 +163,10 @@ class UMAPReducer(DimensionalityReducer):
         "Fast manifold projection preserving both local neighborhoods and global structure "
         "(requires optional 'umap-learn')."
     )
-    install_hint = 'Install optional ML dependencies: uv pip install -e ".[ml]"'
+    install_hint = (
+        "Requires the Optional AI & UMAP Pack (~220 MB download / ~950 MB disk). "
+        "Click Download & Install above to enable UMAP."
+    )
 
     @property
     def available(self) -> bool:

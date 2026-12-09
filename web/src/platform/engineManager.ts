@@ -51,12 +51,12 @@ class EngineManager {
     }
 
     const configured = this.getConfiguredMode();
-    if (configured === 'browser' && this.browserAdapter) {
-      this.activeEngine = this.browserAdapter;
-      return this.activeEngine;
-    }
     if ((configured === 'desktop' || isTauriDesktop()) && this.desktopAdapter) {
       this.activeEngine = this.desktopAdapter;
+      return this.activeEngine;
+    }
+    if (configured === 'browser' && this.browserAdapter) {
+      this.activeEngine = this.browserAdapter;
       return this.activeEngine;
     }
     if (this.browserAdapter) {

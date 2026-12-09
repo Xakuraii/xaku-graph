@@ -21,7 +21,9 @@ cd ..; cargo build --release -p xakugraph-desktop
 ```
 
 Output binary:
-- `target/release/xakugraph-desktop.exe` (workspace root Cargo target directory; uses workspace `backend\.venv\Scripts\python.exe` during developer runs).
+- `target/release/xakugraph-desktop.exe` (`~9.9 MB`; embeds `web/dist` directly so it runs **standalone by double-clicking without Vite `localhost:5173`**, and connects to workspace `backend\.venv\Scripts\python.exe` during developer runs).
+- Note: `target/debug/xakugraph-desktop.exe` loads Vite's `http://localhost:5173` dev server and should only be launched via `./scripts/dev.ps1`.
+- Optional AI/ML packs (`Optional AI & UMAP Pack`: `~220 MB` download / `~950 MB` disk space; `Optional Vector DB Connectors Pack`: `~75 MB` download / `~220 MB` disk space) remain optional to keep the base binary small and can be installed on demand via the **Download & Install** button inside Desktop Studio.
 
 ## 3. Standalone Windows Installer Build (`NSIS` + `MSI`)
 

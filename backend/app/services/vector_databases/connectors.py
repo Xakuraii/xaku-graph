@@ -633,7 +633,10 @@ class ChromaReadOnlyConnector(ReadOnlyVectorDbConnector):
     description = "Inspect local persistent ChromaDB directories or local Chroma HTTP servers in read-only mode."
     read_only = True
     connection_fields = ["path", "host", "port", "collection_name"]
-    install_hint = 'Install optional RAG dependencies: uv pip install -e ".[rag]"'
+    install_hint = (
+        "Requires the Optional Vector DB Connectors Pack (~75 MB download / ~220 MB disk). "
+        "Click Download & Install above to connect external ChromaDB or Qdrant stores."
+    )
 
     @property
     def available(self) -> bool:
@@ -844,7 +847,10 @@ class QdrantReadOnlyConnector(ReadOnlyVectorDbConnector):
     )
     read_only = True
     connection_fields = ["path", "host", "port", "collection_name"]
-    install_hint = 'Install optional RAG dependencies: uv pip install -e ".[rag]"'
+    install_hint = (
+        "Requires the Optional Vector DB Connectors Pack (~75 MB download / ~220 MB disk). "
+        "Click Download & Install above to connect external ChromaDB or Qdrant stores."
+    )
 
     @property
     def available(self) -> bool:

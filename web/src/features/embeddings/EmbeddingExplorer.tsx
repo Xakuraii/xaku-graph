@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { AlertCircle, Info, RefreshCw } from 'lucide-react';
+import { DesktopAddonsPanel } from '../../components/DesktopAddonsPanel';
 import { DesktopDownloadBanner } from '../../components/DesktopDownloadBanner';
 import { StatusBadge } from '../../components/StatusBadge';
 import { useEmbeddingExplorer } from '../../hooks/useEmbeddingExplorer';
@@ -86,6 +87,8 @@ export const EmbeddingExplorer: React.FC<EmbeddingExplorerProps> = ({ isDark = t
         title="Browser Embeddings Active (Hash-128, TF-IDF+SVD, Image96, PCA & t-SNE)"
         description="PyTorch SentenceTransformers, CLIP, and UMAP run exclusively on XakuGraph Desktop."
       />
+
+      <DesktopAddonsPanel packId="ml_suite" onInstalled={() => void refresh()} />
 
       {showBuilder && (
         <EmbeddingSpaceBuilder

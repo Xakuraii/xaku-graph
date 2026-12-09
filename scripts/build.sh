@@ -18,6 +18,6 @@ else
 fi
 
 echo "[3/3] Building Web Frontend distributions..."
-(cd "$PROJECT_ROOT/web" && npm run build && npm run build:web)
+(cd "$PROJECT_ROOT/web" && npm run build:web && npm run build)
 
 echo "Build complete."

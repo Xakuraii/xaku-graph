@@ -1,4 +1,5 @@
 import {
+  AddonPackInfo,
   CorrelationMatrixResponse,
   CorrelationMethod,
   CreateDatasetEmbeddingSpaceRequest,
@@ -489,6 +490,10 @@ export class BrowserProcessingAdapter implements ProcessingEngine {
 
   importProjectBundle(bundle: ProjectExportBundle): Promise<{ imported: number }> {
     return browserStorage.importProjectBundle(bundle);
+  }
+
+  async listAddons(): Promise<AddonPackInfo[]> {
+    return [];
   }
 }
 

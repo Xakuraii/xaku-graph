@@ -1,4 +1,7 @@
 import {
+  AddonInstallResponse,
+  AddonPackId,
+  AddonPackInfo,
   CorrelationMatrixResponse,
   CorrelationMethod,
   CreateDatasetEmbeddingSpaceRequest,
@@ -288,4 +291,11 @@ export interface ProcessingEngine {
   clearCache?(): Promise<void>;
   exportProjectBundle?(): Promise<ProjectExportBundle>;
   importProjectBundle?(bundle: ProjectExportBundle): Promise<{ imported: number }>;
+
+  // Optional Desktop Extension Packs
+  listAddons?(options?: ProcessingOptions): Promise<AddonPackInfo[]>;
+  installAddon?(
+    packId: AddonPackId,
+    options?: ProcessingOptions
+  ): Promise<AddonInstallResponse>;
 }
