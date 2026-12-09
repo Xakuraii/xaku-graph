@@ -1,7 +1,10 @@
 {
+  "build": {
+    "beforeBuildCommand": "npm run build:desktop --prefix ../web"
+  },
   "bundle": {
-    "externalBin": [
-      "binaries/xakugraph-worker"
-    ]
+    "resources": {
+      "runtime/**/*": "runtime/"
+    }
   }
 }

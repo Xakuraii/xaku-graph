@@ -26,7 +26,12 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis", "msi"],
+    "targets": ["nsis"],
+    "publisher": "Xaku Projects",
+    "copyright": "Copyright (c) 2026 Xaku Projects",
+    "shortDescription": "Local-First Data & AI Visualization Studio",
+    "longDescription": "Open-source, local-first Data & AI Visualization Studio for exploring datasets, embeddings, high-dimensional vectors, RAG retrieval pipelines, and machine learning models locally.",
+    "licenseFile": "../../LICENSE",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -39,7 +44,9 @@
         "type": "downloadBootstrapper"
       },
       "nsis": {
-        "installMode": "currentUser"
+        "installMode": "currentUser",
+        "installerIcon": "icons/icon.ico",
+        "displayLanguageSelector": false
       }
     }
   }

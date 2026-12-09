@@ -24,7 +24,24 @@ pub struct WorkerStatusSnapshot {
     pub pid: Option<u32>,
     pub protocol_version: Option<String>,
     pub backend_dir: Option<String>,
+    pub runtime_mode: String,
+    pub data_dir: Option<String>,
     pub recent_stderr: Vec<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct RuntimeStorageConfig {
+    pub data_dir: Option<PathBuf>,
+    pub runtime_mode: String,
+}
+
+impl Default for RuntimeStorageConfig {
+    fn default() -> Self {
+        Self {
+            data_dir: None,
+            runtime_mode: "development".to_string(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -38,10 +55,113 @@ pub struct WorkerProgressPayload {
 type PendingMap = Arc<Mutex<HashMap<String, mpsc::Sender<Value>>>>;
 type ProgressCallback = Arc<dyn Fn(WorkerProgressPayload) + Send + Sync>;
 
+#[cfg(target_os = "windows")]
+mod win_job {
+    use std::ffi::c_void;
+    use std::mem::size_of;
+    use std::os::windows::io::AsRawHandle;
+    use std::process::Child;
+
+    const JOB_OBJECT_EXTENDED_LIMIT_INFORMATION_CLASS: i32 = 9;
+    const JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE: u32 = 0x0000_2000;
+
+    #[repr(C)]
+    #[derive(Default)]
+    struct IoCounters {
+        read_operation_count: u64,
+        write_operation_count: u64,
+        other_operation_count: u64,
+        read_transfer_count: u64,
+        write_transfer_count: u64,
+        other_transfer_count: u64,
+    }
+
+    #[repr(C)]
+    #[derive(Default)]
+    struct JobObjectBasicLimitInformation {
+        per_process_user_time_limit: i64,
+        per_job_user_time_limit: i64,
+        limit_flags: u32,
+        minimum_working_set_size: usize,
+        maximum_working_set_size: usize,
+        active_process_limit: u32,
+        affinity: usize,
+        priority_class: u32,
+        scheduling_class: u32,
+    }
+
+    #[repr(C)]
+    #[derive(Default)]
+    struct JobObjectExtendedLimitInformation {
+        basic_limit_information: JobObjectBasicLimitInformation,
+        io_info: IoCounters,
+        process_memory_limit: usize,
+        job_memory_limit: usize,
+        peak_process_memory_used: usize,
+        peak_job_memory_used: usize,
+    }
+
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn CreateJobObjectW(security_attrs: *const c_void, name: *const u16) -> *mut c_void;
+        fn SetInformationJobObject(
+            job: *mut c_void,
+            info_class: i32,
+            info: *const c_void,
+            info_len: u32,
+        ) -> i32;
+        fn AssignProcessToJobObject(job: *mut c_void, process: *mut c_void) -> i32;
+        fn CloseHandle(handle: *mut c_void) -> i32;
+    }
+
+    pub struct JobGuard(*mut c_void);
+    unsafe impl Send for JobGuard {}
+    unsafe impl Sync for JobGuard {}
+
+    impl Drop for JobGuard {
+        fn drop(&mut self) {
+            if !self.0.is_null() {
+                unsafe {
+                    CloseHandle(self.0);
+                }
+            }
+        }
+    }
+
+    pub fn bind_kill_on_close(child: &Child) -> Option<JobGuard> {
+        unsafe {
+            let job = CreateJobObjectW(std::ptr::null(), std::ptr::null());
+            if job.is_null() {
+                return None;
+            }
+            let mut info = JobObjectExtendedLimitInformation::default();
+            info.basic_limit_information.limit_flags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+            let ok_set = SetInformationJobObject(
+                job,
+                JOB_OBJECT_EXTENDED_LIMIT_INFORMATION_CLASS,
+                &info as *const _ as *const c_void,
+                size_of::<JobObjectExtendedLimitInformation>() as u32,
+            );
+            if ok_set == 0 {
+                CloseHandle(job);
+                return None;
+            }
+            let ok_assign = AssignProcessToJobObject(job, child.as_raw_handle());
+            if ok_assign == 0 {
+                CloseHandle(job);
+                return None;
+            }
+            Some(JobGuard(job))
+        }
+    }
+}
+
 struct ActiveWorker {
     child: Child,
     stdin: ChildStdin,
     protocol_version: String,
+    #[cfg(target_os = "windows")]
+    _job: Option<win_job::JobGuard>,
 }
 
 pub struct PythonWorkerManager {
@@ -49,6 +169,7 @@ pub struct PythonWorkerManager {
     pending: PendingMap,
     stderr_lines: Arc<Mutex<VecDeque<String>>>,
     progress_cb: Mutex<Option<ProgressCallback>>,
+    storage: Mutex<RuntimeStorageConfig>,
 }
 
 impl Default for PythonWorkerManager {
@@ -58,29 +179,139 @@ impl Default for PythonWorkerManager {
             pending: Arc::new(Mutex::new(HashMap::new())),
             stderr_lines: Arc::new(Mutex::new(VecDeque::with_capacity(MAX_STDERR_LINES))),
             progress_cb: Mutex::new(None),
+            storage: Mutex::new(RuntimeStorageConfig::default()),
         }
     }
 }
 
-/// Searches for a bundled PyInstaller sidecar executable (`xakugraph-worker.exe` or `xakugraph-worker`).
+impl Drop for PythonWorkerManager {
+    fn drop(&mut self) {
+        self.stop();
+    }
+}
+
+fn is_dir_writable(dir: &Path) -> bool {
+    if std::fs::create_dir_all(dir).is_err() {
+        return false;
+    }
+    let probe = dir.join(format!(".xakugraph_write_probe_{}", std::process::id()));
+    match std::fs::write(&probe, b"ok") {
+        Ok(()) => {
+            let _ = std::fs::remove_file(&probe);
+            true
+        }
+        Err(_) => false,
+    }
+}
+
+/// Resolves bundled PyInstaller worker inside `start_dir` (prefers onedir `runtime/`).
+pub fn resolve_bundled_worker_exe_from(start_dir: &Path) -> Option<PathBuf> {
+    let candidates = if cfg!(target_os = "windows") {
+        [
+            start_dir.join("runtime").join("xakugraph-worker.exe"),
+            start_dir
+                .join("resources")
+                .join("runtime")
+                .join("xakugraph-worker.exe"),
+            start_dir.join("xakugraph-worker.exe"),
+            start_dir.join("binaries").join("xakugraph-worker.exe"),
+        ]
+    } else {
+        [
+            start_dir.join("runtime").join("xakugraph-worker"),
+            start_dir
+                .join("resources")
+                .join("runtime")
+                .join("xakugraph-worker"),
+            start_dir.join("xakugraph-worker"),
+            start_dir.join("binaries").join("xakugraph-worker"),
+        ]
+    };
+    candidates.into_iter().find(|candidate| candidate.is_file())
+}
+
+/// Searches beside the running executable for a bundled PyInstaller worker.
 pub fn resolve_bundled_worker_exe() -> Option<PathBuf> {
     let exe = std::env::current_exe().ok()?;
     let parent = exe.parent()?;
-    let names = if cfg!(target_os = "windows") {
-        ["xakugraph-worker.exe", "binaries/xakugraph-worker.exe"]
-    } else {
-        ["xakugraph-worker", "binaries/xakugraph-worker"]
-    };
-    for name in names {
-        let candidate = parent.join(name);
-        if candidate.is_file() {
-            return Some(candidate);
+    resolve_bundled_worker_exe_from(parent)
+}
+
+/// Determines isolated data storage location for Portable, Setup-Installed, or Development mode.
+pub fn resolve_runtime_storage_for(
+    exe_dir: &Path,
+    app_data_dir: Option<&Path>,
+    has_bundled_worker: bool,
+) -> RuntimeStorageConfig {
+    let is_portable =
+        exe_dir.join(".portable").is_file() || std::env::var_os("XAKUGRAPH_PORTABLE").is_some();
+
+    if is_portable {
+        let local_data = exe_dir.join("data");
+        if is_dir_writable(&local_data) {
+            return RuntimeStorageConfig {
+                data_dir: Some(local_data),
+                runtime_mode: "portable".to_string(),
+            };
+        }
+        let fallback = std::env::temp_dir()
+            .join("XakuGraph_Portable_ReadOnly")
+            .join("data");
+        let _ = std::fs::create_dir_all(&fallback);
+        return RuntimeStorageConfig {
+            data_dir: Some(fallback),
+            runtime_mode: "portable_readonly".to_string(),
+        };
+    }
+
+    if has_bundled_worker {
+        let base_dir = app_data_dir.map(PathBuf::from).or_else(|| {
+            std::env::var_os("LOCALAPPDATA").map(|p| PathBuf::from(p).join("com.xakugraph.studio"))
+        });
+        if let Some(base) = base_dir {
+            let data_dir = base.join("data");
+            let _ = std::fs::create_dir_all(&data_dir);
+            return RuntimeStorageConfig {
+                data_dir: Some(data_dir),
+                runtime_mode: "installed".to_string(),
+            };
         }
     }
-    None
+
+    RuntimeStorageConfig::default()
 }
 
 impl PythonWorkerManager {
+    pub fn configure_storage(&self, config: RuntimeStorageConfig) {
+        if config.runtime_mode == "portable_readonly" {
+            if let Ok(mut q) = self.stderr_lines.lock() {
+                q.push_back(format!(
+                    "[WARN] Portable folder is read-only; using isolated fallback data directory: {}",
+                    config
+                        .data_dir
+                        .as_deref()
+                        .map(|p| p.display().to_string())
+                        .unwrap_or_default()
+                ));
+            }
+        }
+        if let Ok(mut guard) = self.storage.lock() {
+            *guard = config;
+        }
+    }
+
+    pub fn current_storage(&self) -> RuntimeStorageConfig {
+        self.storage.lock().map(|g| g.clone()).unwrap_or_default()
+    }
+
+    pub fn staging_dir(&self, fallback_cache_dir: PathBuf) -> PathBuf {
+        let storage = self.current_storage();
+        if let Some(data_dir) = storage.data_dir {
+            return data_dir.join("uploads_staging");
+        }
+        fallback_cache_dir.join("uploads")
+    }
+
     pub fn set_progress_callback(&self, cb: ProgressCallback) {
         if let Ok(mut guard) = self.progress_cb.lock() {
             *guard = Some(cb);
@@ -120,11 +351,14 @@ impl PythonWorkerManager {
             .map(|q| q.iter().cloned().collect())
             .unwrap_or_default();
 
+        let storage = self.current_storage();
         WorkerStatusSnapshot {
             running,
             pid,
             protocol_version,
             backend_dir: resolve_backend_dir().map(|p| p.to_string_lossy().into_owned()),
+            runtime_mode: storage.runtime_mode,
+            data_dir: storage.data_dir.map(|p| p.to_string_lossy().into_owned()),
             recent_stderr: stderr,
         }
     }
@@ -155,6 +389,14 @@ impl PythonWorkerManager {
             c
         };
 
+        let storage = self.current_storage();
+        if let Some(data_dir) = &storage.data_dir {
+            cmd.env("XAKUGRAPH_DATA_DIR", data_dir);
+        }
+        cmd.env("XAKUGRAPH_RUNTIME_MODE", &storage.runtime_mode);
+        cmd.env("PYTHONUTF8", "1");
+        cmd.env("PYTHONIOENCODING", "utf-8");
+
         cmd.stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
@@ -165,6 +407,9 @@ impl PythonWorkerManager {
         let mut child = cmd
             .spawn()
             .map_err(|e| format!("Failed to spawn Python stdio worker: {e}"))?;
+
+        #[cfg(target_os = "windows")]
+        let _job = win_job::bind_kill_on_close(&child);
 
         let stdin = child
             .stdin
@@ -287,6 +532,8 @@ impl PythonWorkerManager {
             child,
             stdin,
             protocol_version,
+            #[cfg(target_os = "windows")]
+            _job,
         });
         Ok(())
     }
@@ -477,6 +724,52 @@ mod tests {
         let name = staged.file_name().unwrap().to_string_lossy();
         assert!(name.ends_with("evil_name.csv"));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_resolve_bundled_worker_prefers_onedir_runtime() {
+        let root = std::env::temp_dir().join(format!("xakugraph_rt_{}", std::process::id()));
+        let rt_dir = root.join("runtime");
+        std::fs::create_dir_all(&rt_dir).expect("create runtime dir");
+        let exe_name = if cfg!(target_os = "windows") {
+            "xakugraph-worker.exe"
+        } else {
+            "xakugraph-worker"
+        };
+        let rt_exe = rt_dir.join(exe_name);
+        let flat_exe = root.join(exe_name);
+        std::fs::write(&rt_exe, b"rt").expect("write runtime marker");
+        std::fs::write(&flat_exe, b"flat").expect("write flat marker");
+
+        let found = resolve_bundled_worker_exe_from(&root).expect("worker resolves");
+        assert_eq!(found, rt_exe);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn test_portable_and_installed_storage_isolation() {
+        let root = std::env::temp_dir().join(format!("xakugraph_stor_{}", std::process::id()));
+        let portable_dir = root.join("portable app 日本語");
+        let app_data_dir = root.join("app_data");
+        std::fs::create_dir_all(&portable_dir).expect("create portable dir");
+        std::fs::write(portable_dir.join(".portable"), b"").expect("create .portable marker");
+
+        let portable_cfg = resolve_runtime_storage_for(&portable_dir, Some(&app_data_dir), true);
+        assert_eq!(portable_cfg.runtime_mode, "portable");
+        assert_eq!(portable_cfg.data_dir, Some(portable_dir.join("data")));
+        assert!(!app_data_dir.join("data").exists());
+
+        let installed_dir = root.join("installed_app");
+        std::fs::create_dir_all(&installed_dir).expect("create installed dir");
+        let installed_cfg = resolve_runtime_storage_for(&installed_dir, Some(&app_data_dir), true);
+        assert_eq!(installed_cfg.runtime_mode, "installed");
+        assert_eq!(installed_cfg.data_dir, Some(app_data_dir.join("data")));
+
+        let dev_cfg = resolve_runtime_storage_for(&installed_dir, Some(&app_data_dir), false);
+        assert_eq!(dev_cfg.runtime_mode, "development");
+        assert!(dev_cfg.data_dir.is_none());
+
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

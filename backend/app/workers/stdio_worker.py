@@ -46,7 +46,8 @@ class StdioWorkerServer:
         self._executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="xaku-py")
 
     def emit(self, payload: dict[str, Any]) -> None:
-        line = json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + "\n"
+        # Use pure-ASCII JSON escaping so frozen Windows cp1252 pipes never raise UnicodeEncodeError.
+        line = json.dumps(payload, ensure_ascii=True, separators=(",", ":")) + "\n"
         with self._write_lock:
             self._stdout.write(line)
             self._stdout.flush()
@@ -100,6 +101,20 @@ class StdioWorkerServer:
                         "code": err.code,
                         "status": err.status,
                         "message": err.message,
+                    },
+                }
+            )
+        except Exception as err:
+            logging.getLogger(__name__).exception("Unhandled exception in worker job '%s'", method)
+            self.emit(
+                {
+                    "type": "response",
+                    "request_id": request_id,
+                    "ok": False,
+                    "error": {
+                        "code": "INTERNAL",
+                        "status": 500,
+                        "message": str(err),
                     },
                 }
             )
@@ -194,8 +209,9 @@ class StdioWorkerServer:
             }
         )
         try:
-            for raw_line in self._stdin:
-                if self._shutdown.is_set():
+            while not self._shutdown.is_set():
+                raw_line = self._stdin.readline()
+                if raw_line == "":
                     break
                 if not self.handle_line(raw_line):
                     break
@@ -206,6 +222,13 @@ class StdioWorkerServer:
 def main() -> None:
     # Preserve raw stdout for protocol messages; redirect all prints & logs to stderr
     protocol_stdout = sys.stdout
+    for stream in (sys.stdin, protocol_stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if callable(reconfigure):
+            try:
+                reconfigure(encoding="utf-8", errors="replace")
+            except Exception:
+                pass
     sys.stdout = sys.stderr
     logging.basicConfig(
         stream=sys.stderr,

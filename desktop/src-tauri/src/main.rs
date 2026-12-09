@@ -5,7 +5,10 @@ mod backend_manager;
 mod python_worker;
 
 use backend_manager::{resolve_backend_dir, DesktopRuntimeInfo, NativeVectorResult};
-use python_worker::{stage_temp_file_in_dir, PythonWorkerManager, WorkerStatusSnapshot};
+use python_worker::{
+    resolve_bundled_worker_exe, resolve_runtime_storage_for, stage_temp_file_in_dir,
+    PythonWorkerManager, WorkerStatusSnapshot,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::sync::Arc;
@@ -318,6 +321,7 @@ async fn python_worker_restart(
 #[tauri::command]
 fn desktop_stage_temp_file(
     app: tauri::AppHandle,
+    worker: tauri::State<'_, Arc<PythonWorkerManager>>,
     filename: String,
     bytes: Vec<u8>,
 ) -> Result<String, String> {
@@ -325,7 +329,8 @@ fn desktop_stage_temp_file(
         .path()
         .app_cache_dir()
         .unwrap_or_else(|_| std::env::temp_dir().join("xakugraph_staging"));
-    let staged = stage_temp_file_in_dir(&cache_dir.join("uploads"), &filename, &bytes)?;
+    let staging_root = worker.staging_dir(cache_dir);
+    let staged = stage_temp_file_in_dir(&staging_root, &filename, &bytes)?;
     Ok(staged.to_string_lossy().into_owned())
 }
 
@@ -337,6 +342,16 @@ fn main() {
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             let worker_state = app.state::<Arc<PythonWorkerManager>>();
+            if let Ok(exe_path) = std::env::current_exe() {
+                if let Some(exe_dir) = exe_path.parent() {
+                    let app_data_dir = app.path().app_data_dir().ok();
+                    let has_bundled = resolve_bundled_worker_exe().is_some();
+                    let storage_cfg =
+                        resolve_runtime_storage_for(exe_dir, app_data_dir.as_deref(), has_bundled);
+                    worker_state.configure_storage(storage_cfg);
+                }
+            }
+
             let handle = app.handle().clone();
             worker_state.set_progress_callback(Arc::new(move |payload| {
                 let _ = handle.emit("xakugraph://job-progress", payload);

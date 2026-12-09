@@ -167,3 +167,53 @@ def test_existing_user_sqlite_database_compatibility() -> None:
         )
         assert rows_res["total_rows"] >= 1
         assert (time.perf_counter() - t0) < 5.0
+
+
+def test_stdio_worker_respects_portable_data_dir_and_unicode_path(tmp_path: Path) -> None:
+    import os
+
+    backend_dir = Path(__file__).resolve().parent.parent
+    portable_data = tmp_path / "Xaku Portable 日本語" / "data"
+    env = dict(os.environ)
+    env.pop("PYTHONUTF8", None)
+    env.pop("PYTHONIOENCODING", None)
+    env["XAKUGRAPH_DATA_DIR"] = str(portable_data)
+    env["XAKUGRAPH_RUNTIME_MODE"] = "portable"
+
+    proc = subprocess.Popen(
+        [sys.executable, "-u", "-m", "app.workers.stdio_worker"],
+        cwd=str(backend_dir),
+        env=env,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        encoding="utf-8",
+    )
+    try:
+        assert proc.stdout is not None and proc.stdin is not None
+        ready = json.loads(proc.stdout.readline())
+        assert ready["type"] == "ready"
+
+        proc.stdin.write(json.dumps({"request_id": "p1", "method": "health"}) + "\n")
+        proc.stdin.flush()
+        health = json.loads(proc.stdout.readline())
+        assert health["ok"] is True
+        assert health["result"]["system_info"]["runtime_mode"] == "portable"
+        assert (
+            Path(health["result"]["system_info"]["data_dir"]).resolve() == portable_data.resolve()
+        )
+
+        proc.stdin.write(json.dumps({"request_id": "p2", "method": "datasets.list"}) + "\n")
+        proc.stdin.flush()
+        ds_list = json.loads(proc.stdout.readline())
+        assert ds_list["ok"] is True
+        assert (portable_data / "xakugraph.db").is_file()
+
+        proc.stdin.write(json.dumps({"request_id": "p3", "method": "shutdown"}) + "\n")
+        proc.stdin.flush()
+        proc.wait(timeout=5)
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait(timeout=3)

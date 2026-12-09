@@ -62,6 +62,9 @@ web/dist-ssr/
 target/
 desktop/src-tauri/target/
 desktop/src-tauri/binaries/
+desktop/src-tauri/runtime/
+backend/build/
+backend/dist/
 
 # Data Directories (keep structure with .gitkeep, ignore generated content)
 data/uploads/*

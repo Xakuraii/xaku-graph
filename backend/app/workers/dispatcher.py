@@ -149,6 +149,9 @@ def _build_health() -> dict[str, Any]:
             "python_version": sys.version,
             "platform": platform.platform(),
             "debug": settings.DEBUG,
+            "runtime_mode": settings.RUNTIME_MODE,
+            "data_dir": str(settings.DATA_DIR),
+            "is_frozen": bool(getattr(sys, "frozen", False)),
         },
     }
 
