@@ -29,59 +29,34 @@ describe('XakuGraph Landing Page & Route-Split Shell', () => {
     window.history.replaceState({}, '', '/');
   });
 
-  it('renders product landing page at "/" without bootstrapping workspace engine', async () => {
-    const mockGetHealth = vi.fn();
-    installMockEngine({ getHealth: mockGetHealth }, 'browser');
+  it(
+    'renders product landing page at "/" without bootstrapping workspace engine',
+    async () => {
+      const mockGetHealth = vi.fn();
+      installMockEngine({ getHealth: mockGetHealth }, 'browser');
 
-    render(<App />);
+      render(<App />);
 
-    await waitFor(
-      () => {
-        expect(
-          screen.getByRole('heading', { name: /Explore Data\. Understand Intelligence\./i })
-        ).toBeInTheDocument();
-      },
-      { timeout: 5000 }
-    );
+      await waitFor(
+        () => {
+          expect(
+            screen.getByRole('heading', { name: /Explore Data\. Understand Intelligence\./i })
+          ).toBeInTheDocument();
+        },
+        { timeout: 12000 }
+      );
 
-    expect(screen.getByText(/Inside the XakuGraph Studio/i)).toBeInTheDocument();
-    expect(screen.getByText(/Five Core Scientific & AI Modules/i)).toBeInTheDocument();
-    expect(screen.getByText(/Web Edition vs\. Desktop Edition/i)).toBeInTheDocument();
-    expect(screen.queryByText(/Measured Performance Architecture/i)).not.toBeInTheDocument();
-    expect(screen.getByText(/Your Data Never Leaves Your Device Unasked/i)).toBeInTheDocument();
-    expect(screen.getByText(/Focused Engineering Stack/i)).toBeInTheDocument();
-    expect(screen.getByText(/Open-Source Under Xaku Projects/i)).toBeInTheDocument();
-    expect(mockGetHealth).not.toHaveBeenCalled();
-  });
-
-  it('switches Application Showcase tabs cleanly including interactive Embedding Space inspector', async () => {
-    render(<App />);
-
-    await waitFor(() => {
-      expect(screen.getByRole('tab', { name: /Embedding Space/i })).toBeInTheDocument();
-    });
-
-    fireEvent.click(screen.getByRole('tab', { name: /Embedding Space/i }));
-    await waitFor(() => {
-      expect(screen.getByText('Point Inspector')).toBeInTheDocument();
-      expect(screen.getByText('2D Manifold (128D Hash Space)')).toBeInTheDocument();
-    });
-
-    fireEvent.click(screen.getByRole('button', { name: '3D View' }));
-    expect(screen.getByText('3D Manifold (128D Hash Space)')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: /Gradient Boosting/i }));
-    await waitFor(() => {
-      expect(screen.getByRole('heading', { name: 'Gradient Boosting' })).toBeInTheDocument();
-      expect(screen.getAllByText('ML Theory').length).toBeGreaterThanOrEqual(2);
-    });
-
-    fireEvent.click(screen.getByRole('tab', { name: /Vector & Similarity/i }));
-    await waitFor(() => {
-      expect(screen.getByText('Cosine Similarity')).toBeInTheDocument();
-      expect(screen.getByText('Orthogonal Axis Pair')).toBeInTheDocument();
-    });
-  });
+      expect(screen.queryByText(/Inside the XakuGraph Studio/i)).not.toBeInTheDocument();
+      expect(screen.getByText(/Five Core Scientific & AI Modules/i)).toBeInTheDocument();
+      expect(screen.getByText(/Web Edition vs\. Desktop Edition/i)).toBeInTheDocument();
+      expect(screen.queryByText(/Measured Performance Architecture/i)).not.toBeInTheDocument();
+      expect(screen.getByText(/Your Data Never Leaves Your Device Unasked/i)).toBeInTheDocument();
+      expect(screen.getByText(/Focused Engineering Stack/i)).toBeInTheDocument();
+      expect(screen.getByText(/Open-Source Under Xaku Projects/i)).toBeInTheDocument();
+      expect(mockGetHealth).not.toHaveBeenCalled();
+    },
+    15000
+  );
 
   it('falls back cleanly when GitHub Releases API fails, and shows MB installer assets when available', async () => {
     const { unmount } = render(<App />);

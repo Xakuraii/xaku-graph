@@ -3,7 +3,6 @@ import { LazyMotion, MotionConfig, domAnimation } from 'motion/react';
 import type { NavModuleId } from '../layouts/AppLayout';
 import { LandingNavbar } from './components/LandingNavbar';
 import { HeroSection } from './components/HeroSection';
-import { ApplicationShowcase } from './components/ApplicationShowcase';
 import { CoreFeaturesSection } from './components/CoreFeaturesSection';
 import { EditionComparisonSection } from './components/EditionComparisonSection';
 import { PrivacySection } from './components/PrivacySection';
@@ -53,7 +52,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
           <main id="main-content" className="flex-1">
             <HeroSection isDark={isDark} onLaunchApp={() => onLaunchApp()} />
-            <ApplicationShowcase onLaunchModule={(mod) => onLaunchApp(mod)} />
             <CoreFeaturesSection />
             <EditionComparisonSection />
             <PrivacySection />
