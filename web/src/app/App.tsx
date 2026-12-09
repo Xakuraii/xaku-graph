@@ -1,45 +1,26 @@
-import '../platform/bootstrap';
 import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
-import { Header } from '../components/Header';
-import { JobProgressBar } from '../components/JobProgressBar';
-import { AppLayout, NavModuleId } from '../layouts/AppLayout';
-import { StudioOverview } from '../features/overview/StudioOverview';
-import { engineManager } from '../platform/engineManager';
-import { ExecutionMode, PlatformCapabilities } from '../platform/types';
-import { apiClient } from '../services/apiClient';
+import type { NavModuleId } from '../layouts/AppLayout';
+import { isTauriDesktop } from '../services/desktopBridge';
 import {
-  isTauriDesktop,
-  restartDesktopPythonWorker,
-} from '../services/desktopBridge';
-import { HealthResponse } from '../types/api';
+  AppRoute,
+  getRouteTitle,
+  moduleToPath,
+  navigateTo,
+  parsePathname,
+} from './router';
 
-const DatasetExplorer = lazy(() =>
-  import('../features/datasets/DatasetExplorer').then((m) => ({ default: m.DatasetExplorer }))
-);
-const VectorExplorer = lazy(() =>
-  import('../features/vectors/VectorExplorer').then((m) => ({ default: m.VectorExplorer }))
-);
-const EmbeddingExplorer = lazy(() =>
-  import('../features/embeddings/EmbeddingExplorer').then((m) => ({
-    default: m.EmbeddingExplorer,
-  }))
-);
-const RagExplorer = lazy(() =>
-  import('../features/rag/RagExplorer').then((m) => ({ default: m.RagExplorer }))
-);
-const MlExplorer = lazy(() =>
-  import('../features/machine-learning/MlExplorer').then((m) => ({ default: m.MlExplorer }))
-);
+const LandingPage = lazy(() => import('../landing/LandingPage'));
+const WorkspaceApp = lazy(() => import('./WorkspaceApp'));
 
-const ModuleFallback: React.FC = () => (
-  <div className="p-6 space-y-4 animate-pulse" aria-busy="true">
-    <div className="h-7 w-56 rounded-lg bg-slate-200 dark:bg-slate-800" />
-    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-      <div className="h-28 rounded-xl bg-slate-200/80 dark:bg-slate-800/70" />
-      <div className="h-28 rounded-xl bg-slate-200/80 dark:bg-slate-800/70" />
-      <div className="h-28 rounded-xl bg-slate-200/80 dark:bg-slate-800/70" />
+const ShellFallback: React.FC = () => (
+  <div
+    className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-300"
+    aria-busy="true"
+  >
+    <div className="flex items-center space-x-3 text-sm font-medium">
+      <span className="w-2.5 h-2.5 rounded-full bg-brand-600 animate-pulse" />
+      <span>Loading XakuGraph...</span>
     </div>
-    <div className="h-64 rounded-xl bg-slate-200/70 dark:bg-slate-800/50" />
   </div>
 );
 
@@ -54,19 +35,19 @@ function getInitialTheme(): boolean {
   return document.documentElement.classList.contains('dark');
 }
 
+function resolveCurrentRoute(): AppRoute {
+  const pathname = typeof window !== 'undefined' ? window.location.pathname : '/';
+  return parsePathname(pathname, isTauriDesktop());
+}
+
 export const App: React.FC = () => {
-  const [activeModule, setActiveModule] = useState<NavModuleId>('overview');
-  const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
-  const [health, setHealth] = useState<HealthResponse | null>(null);
-  const [loadingHealth, setLoadingHealth] = useState<boolean>(true);
-  const [engineMode, setEngineMode] = useState<ExecutionMode>(() => engineManager.getEngine().mode);
-  const [capabilities, setCapabilities] = useState<PlatformCapabilities | null>(null);
+  const [route, setRoute] = useState<AppRoute>(resolveCurrentRoute);
   const [isDark, setIsDark] = useState<boolean>(getInitialTheme);
 
   useEffect(() => {
-    return engineManager.subscribeEngine((engine) => {
-      setEngineMode(engine.mode);
-    });
+    const syncRoute = () => setRoute(resolveCurrentRoute());
+    window.addEventListener('popstate', syncRoute);
+    return () => window.removeEventListener('popstate', syncRoute);
   }, []);
 
   useEffect(() => {
@@ -77,43 +58,9 @@ export const App: React.FC = () => {
     }
   }, [isDark]);
 
-  const checkHealth = useCallback(async () => {
-    try {
-      const resolvedEngine = await engineManager.resolveBestEngine();
-      setEngineMode(resolvedEngine.mode);
-      const [data, caps] = await Promise.all([
-        resolvedEngine.getHealth(),
-        resolvedEngine.getCapabilities().catch(() => null),
-      ]);
-      setHealth(data);
-      if (caps) setCapabilities(caps);
-    } catch {
-      if (isTauriDesktop()) {
-        try {
-          await restartDesktopPythonWorker();
-          const data = await apiClient.getHealth();
-          setHealth(data);
-          return;
-        } catch {
-          // Worker restart recovery failed; fall through to disconnected state
-        }
-      }
-      setHealth(null);
-    } finally {
-      setLoadingHealth(false);
-    }
-  }, []);
-
   useEffect(() => {
-    void checkHealth();
-    const interval = setInterval(() => void checkHealth(), 15000);
-    return () => clearInterval(interval);
-  }, [checkHealth]);
-
-  const handleRetryBackend = useCallback(() => {
-    setLoadingHealth(true);
-    void checkHealth();
-  }, [checkHealth]);
+    document.title = getRouteTitle(route);
+  }, [route]);
 
   const handleThemeChange = useCallback((nextTheme: 'light' | 'dark') => {
     const nextIsDark = nextTheme === 'dark';
@@ -125,58 +72,51 @@ export const App: React.FC = () => {
     }
   }, []);
 
-  const renderModuleContent = () => {
-    switch (activeModule) {
-      case 'overview':
-        return (
-          <StudioOverview
-            health={health}
-            capabilities={capabilities}
-            onNavigate={(mod) => setActiveModule(mod)}
-          />
-        );
-      case 'datasets':
-        return <DatasetExplorer isDark={isDark} />;
-      case 'vectors':
-        return <VectorExplorer isDark={isDark} />;
-      case 'embeddings':
-        return <EmbeddingExplorer isDark={isDark} />;
-      case 'rag':
-        return <RagExplorer isDark={isDark} />;
-      case 'ml':
-        return <MlExplorer isDark={isDark} />;
-      default:
-        return (
-          <StudioOverview
-            health={health}
-            onNavigate={(mod) => setActiveModule(mod)}
-          />
-        );
+  const handleSelectModule = useCallback((mod: NavModuleId) => {
+    if (isTauriDesktop()) {
+      setRoute({ kind: 'workspace', module: mod });
+      return;
     }
-  };
+    navigateTo(moduleToPath(mod));
+  }, []);
+
+  const handleLaunchApp = useCallback((mod?: NavModuleId) => {
+    const targetPath = moduleToPath(mod ?? 'overview');
+    navigateTo(targetPath);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0 });
+    }
+  }, []);
+
+  const handleNavigateHome = useCallback(() => {
+    if (isTauriDesktop()) return;
+    navigateTo('/');
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0 });
+    }
+  }, []);
+
+  const desktop = isTauriDesktop();
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
-      <Header
-        health={health}
-        loading={loadingHealth}
-        isDark={isDark}
-        onThemeChange={handleThemeChange}
-        mobileMenuOpen={mobileMenuOpen}
-        onToggleMobileMenu={() => setMobileMenuOpen((prev) => !prev)}
-        onRetryBackend={isTauriDesktop() ? handleRetryBackend : undefined}
-        engineMode={engineMode}
-      />
-      <AppLayout
-        activeModule={activeModule}
-        onSelectModule={setActiveModule}
-        mobileMenuOpen={mobileMenuOpen}
-        onCloseMobileMenu={() => setMobileMenuOpen(false)}
-      >
-        <Suspense fallback={<ModuleFallback />}>{renderModuleContent()}</Suspense>
-      </AppLayout>
-      <JobProgressBar />
-    </div>
+    <Suspense fallback={<ShellFallback />}>
+      {desktop || route.kind === 'workspace' ? (
+        <WorkspaceApp
+          activeModule={route.kind === 'workspace' ? route.module : 'overview'}
+          onSelectModule={handleSelectModule}
+          isDark={isDark}
+          onThemeChange={handleThemeChange}
+          onNavigateHome={desktop ? undefined : handleNavigateHome}
+        />
+      ) : (
+        <LandingPage
+          isDark={isDark}
+          onThemeChange={handleThemeChange}
+          onLaunchApp={handleLaunchApp}
+          initialScrollTarget={route.scrollTarget}
+        />
+      )}
+    </Suspense>
   );
 };
 

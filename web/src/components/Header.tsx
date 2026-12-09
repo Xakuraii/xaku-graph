@@ -14,6 +14,7 @@ interface HeaderProps {
   onToggleMobileMenu?: () => void;
   onRetryBackend?: () => void;
   engineMode?: ExecutionMode;
+  onNavigateHome?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -25,6 +26,7 @@ export const Header: React.FC<HeaderProps> = ({
   onToggleMobileMenu,
   onRetryBackend,
   engineMode,
+  onNavigateHome,
 }) => {
   const activeEngineLabel =
     engineMode === 'browser' ? 'Browser WASM Active' : 'Local Engine Active';
@@ -49,24 +51,54 @@ export const Header: React.FC<HeaderProps> = ({
           </button>
         )}
 
-        <img
-          src="/XakuGraph.svg"
-          alt="XakuGraph logo"
-          className="w-10 h-10 sm:w-12 sm:h-12 object-contain shrink-0"
-        />
-        <div className="min-w-0">
-          <div className="flex items-center space-x-2">
-            <span className="font-semibold text-slate-900 dark:text-white tracking-tight text-sm sm:text-base truncate">
-              Xaku<span className="text-brand-600 dark:text-brand-500">Graph</span>
-            </span>
-            <span className="text-[11px] sm:text-xs px-1.5 py-0.5 rounded bg-brand-500/15 dark:bg-brand-500/20 text-brand-700 dark:text-brand-400 font-mono shrink-0">
-              v{health?.version ?? '1.0.0'}
-            </span>
-          </div>
-          <p className="hidden sm:block text-xs text-slate-500 dark:text-slate-400 truncate">
-            Local-first Data & AI Studio
-          </p>
-        </div>
+        {onNavigateHome ? (
+          <button
+            type="button"
+            onClick={onNavigateHome}
+            title="Return to XakuGraph Overview Page"
+            className="flex items-center space-x-2.5 sm:space-x-3 min-w-0 text-left rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
+          >
+            <img
+              src="/XakuGraph.svg"
+              alt="XakuGraph logo"
+              className="w-10 h-10 sm:w-12 sm:h-12 object-contain shrink-0"
+            />
+            <div className="min-w-0">
+              <div className="flex items-center space-x-2">
+                <span className="font-semibold text-slate-900 dark:text-white tracking-tight text-sm sm:text-base truncate">
+                  Xaku<span className="text-brand-600 dark:text-brand-500">Graph</span>
+                </span>
+                <span className="text-[11px] sm:text-xs px-1.5 py-0.5 rounded bg-brand-500/15 dark:bg-brand-500/20 text-brand-700 dark:text-brand-400 font-mono shrink-0">
+                  v{health?.version ?? '1.0.0'}
+                </span>
+              </div>
+              <p className="hidden sm:block text-xs text-slate-500 dark:text-slate-400 truncate">
+                Local-first Data & AI Studio
+              </p>
+            </div>
+          </button>
+        ) : (
+          <>
+            <img
+              src="/XakuGraph.svg"
+              alt="XakuGraph logo"
+              className="w-10 h-10 sm:w-12 sm:h-12 object-contain shrink-0"
+            />
+            <div className="min-w-0">
+              <div className="flex items-center space-x-2">
+                <span className="font-semibold text-slate-900 dark:text-white tracking-tight text-sm sm:text-base truncate">
+                  Xaku<span className="text-brand-600 dark:text-brand-500">Graph</span>
+                </span>
+                <span className="text-[11px] sm:text-xs px-1.5 py-0.5 rounded bg-brand-500/15 dark:bg-brand-500/20 text-brand-700 dark:text-brand-400 font-mono shrink-0">
+                  v{health?.version ?? '1.0.0'}
+                </span>
+              </div>
+              <p className="hidden sm:block text-xs text-slate-500 dark:text-slate-400 truncate">
+                Local-first Data & AI Studio
+              </p>
+            </div>
+          </>
+        )}
       </div>
 
       <div className="flex items-center space-x-2 sm:space-x-3 shrink-0">

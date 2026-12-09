@@ -5,6 +5,7 @@ import { engineManager } from '../src/platform/engineManager';
 import { installMockEngine } from './helpers/mockEngine';
 
 beforeEach(() => {
+  window.history.replaceState({}, '', '/app');
   installMockEngine({
     listDatasets: async () => ({
       datasets: [
@@ -52,6 +53,7 @@ beforeEach(() => {
 
 afterEach(() => {
   engineManager.resetEngine();
+  window.history.replaceState({}, '', '/');
 });
 
 describe('XakuGraph App Foundation', () => {
