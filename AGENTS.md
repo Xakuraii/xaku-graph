@@ -28,7 +28,8 @@ XakuGraph is a **local-first Data & AI Visualization Studio** that allows softwa
 | `crates/xakugraph-core/` | Portable Rust computational core (vector math, stats, correlation, subspace PCA, K-Means, text hashing) with optional `parallel` (Rayon) feature. |
 | `crates/xakugraph-wasm/` | WebAssembly crate (`wasm-bindgen`, `wasm32-unknown-unknown`) exposing portable `xakugraph-core` routines to browser Web Workers. |
 | `benchmarks/` | Tracked benchmark scripts (`*.py`) and original `baseline_results.json` (regenerated JSON outputs gitignored). |
-| `scripts/` | Cross-platform automation scripts (`dev`, `build`, `build-wasm`, `package-desktop`, `test`, `check`). |
+| `scripts/` | Cross-platform automation scripts (`dev`, `build`, `build-wasm`, `package-desktop`, `release`, `test`, `check`). |
+| `dist/` | Versioned local desktop distribution outputs (`dist/v<Version>/`: `*_Setup.exe`, `*_Portable.zip`, `SHA256SUMS.txt`, gitignored). |
 | `data/` | Local storage: `samples/` (checked in), `uploads/`, `processed/`, `cache/` (gitignored). |
 | `docs/` | Architecture records, deployment guides (`docs/deployment/`), benchmarks (`docs/performance/`), and ADRs (`docs/decisions/`). |
 | `.agent/` | Domain context (`context/`), specific rules (`rules/`), and repeatable workflows (`workflows/`). |

@@ -91,14 +91,11 @@ Runs Ruff lint & format checks, TypeScript typecheck (`tsc --noEmit`), `cargo fm
 # Build standalone static web bundle (web/dist/) + Python checks
 ./scripts/build.ps1
 
-# Include Tauri release binary build
-./scripts/build.ps1 -Desktop
-
-# Package Windows NSIS/MSI installers with frozen PyInstaller worker (requires tauri-cli & pyinstaller)
-./scripts/package-desktop.ps1
+# Package full Windows x64 Desktop release (Setup .exe + Portable .zip + SHA256SUMS.txt -> dist/v1.0.0/)
+./scripts/release.ps1 -Version "1.0.0"
 ```
 
-See [Cloudflare Pages Deployment Guide](docs/deployment/cloudflare-pages.md), [Desktop Packaging Guide](docs/deployment/desktop-packaging.md), and [Benchmarks](docs/performance/benchmarks.md) for full details.
+See [Cloudflare Pages Deployment Guide](docs/deployment/cloudflare-pages.md), [Desktop Packaging & Release Guide](docs/deployment/desktop-packaging.md), and [Benchmarks](docs/performance/benchmarks.md) for full details.
 
 ---
 
