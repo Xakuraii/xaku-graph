@@ -1,7 +1,9 @@
 ﻿[CmdletBinding()]
 param(
     [switch]$SkipWasm,
-    [switch]$SkipFrontendBuild
+    [switch]$SkipFrontendBuild,
+    [switch]$RebuildWasm,
+    [switch]$Clean
 )
 
 $ErrorActionPreference = "Stop"
@@ -12,11 +14,14 @@ $WebDir = Join-Path $RepoRoot "web"
 $DesktopDir = Join-Path $RepoRoot "desktop"
 $TauriDir = Join-Path $DesktopDir "src-tauri"
 $RuntimeStageDir = Join-Path $TauriDir "runtime"
+$WasmPkgBinary = Join-Path $WebDir "src\wasm\pkg\xakugraph_wasm_bg.wasm"
 
-if (-not $SkipWasm) {
+if (-not $SkipWasm -and ($RebuildWasm -or -not (Test-Path $WasmPkgBinary))) {
     Write-Host "==> [1/4] Building WASM artifacts..." -ForegroundColor Cyan
     & (Join-Path $PSScriptRoot "build-wasm.ps1")
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+} else {
+    Write-Host "==> [1/4] Reusing existing WASM artifacts in web/src/wasm/pkg/ (pass -RebuildWasm to force)..." -ForegroundColor Gray
 }
 
 if (-not $SkipFrontendBuild) {
@@ -33,7 +38,12 @@ try {
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     }
 
-    & $PyInstaller --clean --noconfirm xakugraph_worker.spec
+    $PyInstallerArgs = @("--noconfirm")
+    if ($Clean) {
+        $PyInstallerArgs += "--clean"
+    }
+    $PyInstallerArgs += "xakugraph_worker.spec"
+    & $PyInstaller @PyInstallerArgs
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 } finally {
     Pop-Location
