@@ -102,3 +102,7 @@ desktop.ini
 tmp/
 temp/
 .agent/runtime/
+
+# Regenerated benchmark results (keep benchmarks/*.py and benchmarks/baseline_results.json)
+benchmarks/post_migration_results.json
+benchmarks/rust_core_results.json

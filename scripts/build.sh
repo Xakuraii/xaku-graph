@@ -17,7 +17,7 @@ else
   echo "[2/3] Skipping WASM rebuild (wasm-bindgen not installed; using existing web/src/wasm/pkg)."
 fi
 
-echo "[3/3] Building Web Frontend distribution..."
-(cd "$PROJECT_ROOT/web" && npm run build)
+echo "[3/3] Building Web Frontend distributions..."
+(cd "$PROJECT_ROOT/web" && npm run build && npm run build:web)
 
 echo "Build complete."

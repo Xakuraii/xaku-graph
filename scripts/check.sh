@@ -13,10 +13,12 @@ echo "[1/3] Checking Python (Ruff)..."
 echo "[2/3] Checking Frontend TypeScript (tsc)..."
 (cd "$PROJECT_ROOT/web" && npm run lint)
 
-echo "[3/3] Checking Rust Crates (core, wasm, desktop)..."
+echo "[3/3] Checking Rust Crates (fmt, core, wasm, desktop)..."
+cargo fmt --check
 cargo check -p xakugraph-core
 cargo check -p xakugraph-core --features parallel
 cargo check -p xakugraph-wasm
+cargo check -p xakugraph-wasm --target wasm32-unknown-unknown
 cargo check -p xakugraph-desktop
 
 echo "All checks passed cleanly."

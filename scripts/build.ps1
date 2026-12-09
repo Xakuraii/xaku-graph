@@ -36,11 +36,13 @@ if (Get-Command wasm-bindgen -ErrorAction SilentlyContinue) {
 }
 
 # 3. Build Frontend (Vite + TypeScript)
-Write-Host "`n[3/4] Building Web Frontend distribution..." -ForegroundColor Green
+Write-Host "`n[3/4] Building Web Frontend distributions (desktop + standalone web)..." -ForegroundColor Green
 $WebDir = Join-Path $ProjectRoot "web"
 Push-Location $WebDir
 try {
     npm run build
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    npm run build:web
 } finally {
     Pop-Location
 }

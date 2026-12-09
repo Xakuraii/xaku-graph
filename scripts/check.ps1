@@ -43,13 +43,17 @@ try {
     Pop-Location
 }
 
-# 3. Rust Workspace Check
-Write-Host "`n[3/3] Checking Rust Crates (core, wasm, desktop)..." -ForegroundColor Green
+# 3. Rust Workspace Format & Check
+Write-Host "`n[3/3] Checking Rust Crates (fmt, core, wasm, desktop)..." -ForegroundColor Green
+cargo fmt --check
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 cargo check -p xakugraph-core
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 cargo check -p xakugraph-core --features parallel
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 cargo check -p xakugraph-wasm
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+cargo check -p xakugraph-wasm --target wasm32-unknown-unknown
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 cargo check -p xakugraph-desktop
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

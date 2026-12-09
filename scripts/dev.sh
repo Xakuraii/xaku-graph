@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Run-only development launcher (does NOT build binaries or install dependencies).
+# Build desktop binary first with: ./scripts/build.sh or cargo build -p xakugraph-desktop
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
 cd "$PROJECT_ROOT"
 
 WEB_ONLY=false
 FORCE_DESKTOP=false
-LEGACY_HTTP=false
-REBUILD_DESKTOP=false
 
 for arg in "$@"; do
     case "$arg" in
@@ -18,14 +19,8 @@ for arg in "$@"; do
         --desktop)
             FORCE_DESKTOP=true
             ;;
-        --legacy-http)
-            LEGACY_HTTP=true
-            ;;
-        --rebuild)
-            REBUILD_DESKTOP=true
-            ;;
         *)
-            echo "Unknown option: $arg (supported: --desktop, --web-only, --legacy-http, --rebuild)" >&2
+            echo "Unknown option: $arg (supported: --desktop, --web-only)" >&2
             exit 1
             ;;
     esac
@@ -37,72 +32,43 @@ port_listening() {
     (echo >/dev/tcp/"$host"/"$port") >/dev/null 2>&1
 }
 
-echo "=== Starting XakuGraph Dual-Platform Development Studio ==="
+echo "=== Launching XakuGraph Studio (Run-Only Mode) ==="
 command -v node >/dev/null 2>&1 || { echo "Node.js is required but not installed." >&2; exit 1; }
 
-DESKTOP_BIN="$PROJECT_ROOT/target/debug/xakugraph-desktop"
+WEB_DIR="$PROJECT_ROOT/web"
+if [ ! -d "$WEB_DIR/node_modules" ]; then
+    echo "Frontend dependencies not installed. Run 'cd web && npm install' first." >&2
+    exit 1
+fi
+
 LAUNCH_DESKTOP=true
 if [ "$WEB_ONLY" = true ] && [ "$FORCE_DESKTOP" = false ]; then
     LAUNCH_DESKTOP=false
 fi
 
-if [ "$LAUNCH_DESKTOP" = true ] && [ ! -x "$DESKTOP_BIN" ] && ! command -v cargo >/dev/null 2>&1; then
-    if [ "$FORCE_DESKTOP" = true ]; then
-        echo "Desktop executable not found and Rust/Cargo is unavailable." >&2
+DESKTOP_BIN=""
+if [ "$LAUNCH_DESKTOP" = true ]; then
+    if [ -x "$PROJECT_ROOT/target/debug/xakugraph-desktop" ]; then
+        DESKTOP_BIN="$PROJECT_ROOT/target/debug/xakugraph-desktop"
+    elif [ -x "$PROJECT_ROOT/target/release/xakugraph-desktop" ]; then
+        DESKTOP_BIN="$PROJECT_ROOT/target/release/xakugraph-desktop"
+    else
+        echo "No pre-built desktop binary found. Run 'cargo build -p xakugraph-desktop' first or pass --web-only." >&2
         exit 1
     fi
-    echo "[Warn] Desktop executable and Rust/Cargo not found; falling back to Browser WASM mode."
-    LAUNCH_DESKTOP=false
-fi
-
-BACKEND_DIR="$PROJECT_ROOT/backend"
-VENV_DIR="$BACKEND_DIR/.venv"
-if { [ "$LAUNCH_DESKTOP" = true ] || [ "$LEGACY_HTTP" = true ]; } && [ ! -d "$VENV_DIR" ]; then
-    command -v python3 >/dev/null 2>&1 || { echo "Python 3.12 is required." >&2; exit 1; }
-    echo "[Setup] Creating Python virtual environment..."
-    if command -v uv >/dev/null 2>&1; then
-        uv venv --python 3.12 "$VENV_DIR"
-        uv pip install -e "$BACKEND_DIR[dev]"
-    else
-        python3 -m venv "$VENV_DIR"
-        "$VENV_DIR/bin/pip" install -e "$BACKEND_DIR[dev]"
-    fi
-fi
-
-WEB_DIR="$PROJECT_ROOT/web"
-if [ ! -d "$WEB_DIR/node_modules" ]; then
-    echo "[Setup] Installing frontend dependencies..."
-    (cd "$WEB_DIR" && npm install)
-fi
-
-if [ "$LAUNCH_DESKTOP" = true ] && { [ "$REBUILD_DESKTOP" = true ] || [ ! -x "$DESKTOP_BIN" ]; }; then
-    echo "[Setup] Building XakuGraph desktop debug executable..."
-    cargo build -p xakugraph-desktop
 fi
 
 PIDS=()
 cleanup() {
-    echo "Stopping servers..."
+    echo "Stopping processes..."
     for pid in "${PIDS[@]:-}"; do
         kill "$pid" 2>/dev/null || true
     done
 }
 trap cleanup EXIT
 
-if [ "$LEGACY_HTTP" = true ]; then
-    if port_listening 127.0.0.1 8000; then
-        echo "[Legacy] Reusing running FastAPI server on http://127.0.0.1:8000 ."
-    else
-        echo "[Legacy] Starting optional FastAPI server on http://127.0.0.1:8000 ..."
-        (cd "$BACKEND_DIR" && "$VENV_DIR/bin/python" -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000) &
-        PIDS+=("$!")
-    fi
-fi
-
-if [ "$WEB_ONLY" = true ] && [ "$LEGACY_HTTP" = false ]; then
+if [ "$WEB_ONLY" = true ] && [ "$FORCE_DESKTOP" = false ]; then
     export VITE_ENGINE_MODE="browser"
-elif [ "$LEGACY_HTTP" = true ]; then
-    export VITE_ENGINE_MODE="http"
 fi
 
 if port_listening 127.0.0.1 5173; then
@@ -125,5 +91,5 @@ if [ "$LAUNCH_DESKTOP" = true ]; then
     exit 0
 fi
 
-echo "XakuGraph Web Studio: http://localhost:5173"
+echo "XakuGraph Web Studio (Standalone WASM): http://localhost:5173"
 wait
