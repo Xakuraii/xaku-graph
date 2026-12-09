@@ -8,13 +8,43 @@ on:
 
 jobs:
   rust-check:
-    name: Rust Core (Check & Test)
+    name: Rust Core & WASM (Format & Test)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - name: Rust tests
+        with:
+          components: rustfmt
+          targets: wasm32-unknown-unknown
+      - name: Check formatting
+        run: cargo fmt --check
+      - name: Test xakugraph-core (portable)
         run: cargo test -p xakugraph-core
+      - name: Test xakugraph-core (parallel)
+        run: cargo test -p xakugraph-core --features parallel
+      - name: Test xakugraph-wasm
+        run: cargo test -p xakugraph-wasm
+      - name: Check wasm32 compilation
+        run: cargo check -p xakugraph-wasm --target wasm32-unknown-unknown
+
+  desktop-check:
+    name: Tauri Desktop Shell (Windows Test)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: 'npm'
+          cache-dependency-path: web/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build web dist for Tauri asset embedding
+        run: |
+          cd web
+          npm ci
+          npm run build
+      - name: Test xakugraph-desktop
+        run: cargo test -p xakugraph-desktop
 
   backend-check:
     name: Python Backend (Lint & Test)
@@ -41,18 +71,23 @@ jobs:
           .venv/bin/pytest
 
   frontend-check:
-    name: Frontend (Lint, Test, Build)
+    name: Frontend (Lint, Test, Dual Builds)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
+          cache: 'npm'
+          cache-dependency-path: web/package-lock.json
       - name: Install dependencies
         run: cd web && npm ci
       - name: TypeScript Lint
         run: cd web && npm run lint
       - name: Vitest Tests
         run: cd web && npm test
-      - name: Build Production Bundle
-        run: cd web && npm run build
+      - name: Build Standard & Standalone Web Bundles
+        run: |
+          cd web
+          npm run build
+          npm run build:web

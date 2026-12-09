@@ -271,9 +271,17 @@ impl PythonWorkerManager {
             }
         });
 
-        let protocol_version = ready_rx
-            .recv_timeout(Duration::from_secs(15))
-            .map_err(|_| "Timed out waiting for Python worker ready handshake".to_string())??;
+        let protocol_version = match ready_rx.recv_timeout(Duration::from_secs(30)) {
+            Ok(Ok(ver)) => ver,
+            Ok(Err(err)) => {
+                let _ = child.kill();
+                return Err(err);
+            }
+            Err(_) => {
+                let _ = child.kill();
+                return Err("Timed out waiting for Python worker ready handshake".to_string());
+            }
+        };
 
         *guard = Some(ActiveWorker {
             child,

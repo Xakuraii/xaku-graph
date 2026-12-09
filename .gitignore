@@ -61,6 +61,7 @@ web/dist-ssr/
 # Rust and Tauri
 target/
 desktop/src-tauri/target/
+desktop/src-tauri/binaries/
 
 # Data Directories (keep structure with .gitkeep, ignore generated content)
 data/uploads/*
