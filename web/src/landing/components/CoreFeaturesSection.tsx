@@ -28,13 +28,15 @@ export const CoreFeaturesSection: React.FC = () => {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {CORE_MODULES.map((mod) => {
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-5">
+          {CORE_MODULES.map((mod, idx) => {
             const Icon = MODULE_ICONS[mod.id];
+            const spanClass =
+              idx < 2 ? 'lg:col-span-3' : idx === 4 ? 'md:col-span-2 lg:col-span-2' : 'lg:col-span-2';
             return (
               <article
                 key={mod.id}
-                className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-6 flex flex-col justify-between space-y-5 shadow-sm dark:shadow-none"
+                className={`${spanClass} h-full rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-6 flex flex-col justify-between space-y-5 shadow-sm dark:shadow-none`}
               >
                 <div className="space-y-4">
                   <div className="flex items-start justify-between gap-3">

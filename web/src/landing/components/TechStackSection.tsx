@@ -28,7 +28,7 @@ export const TechStackSection: React.FC = () => {
           {TECH_STACK_ITEMS.map((tech) => (
             <div
               key={tech.name}
-              className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 space-y-2 shadow-sm dark:shadow-none"
+              className="h-full flex flex-col justify-between rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-5 space-y-3 shadow-sm dark:shadow-none"
             >
               <div className="flex items-center justify-between gap-2">
                 <div>

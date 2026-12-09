@@ -12,7 +12,6 @@ interface LandingNavbarProps {
 const NAV_LINKS = [
   { href: '#features', label: 'Features' },
   { href: '#comparison', label: 'Web vs. Desktop' },
-  { href: '#performance', label: 'Performance' },
   { href: GITHUB_DOCS_URL, label: 'Documentation', external: true },
   { href: GITHUB_REPO_URL, label: 'GitHub', external: true },
 ];

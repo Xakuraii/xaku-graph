@@ -6,7 +6,6 @@ import { HeroSection } from './components/HeroSection';
 import { ApplicationShowcase } from './components/ApplicationShowcase';
 import { CoreFeaturesSection } from './components/CoreFeaturesSection';
 import { EditionComparisonSection } from './components/EditionComparisonSection';
-import { PerformanceSection } from './components/PerformanceSection';
 import { PrivacySection } from './components/PrivacySection';
 import { TechStackSection } from './components/TechStackSection';
 import { DownloadSection } from './components/DownloadSection';
@@ -57,7 +56,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <ApplicationShowcase onLaunchModule={(mod) => onLaunchApp(mod)} />
             <CoreFeaturesSection />
             <EditionComparisonSection />
-            <PerformanceSection />
             <PrivacySection />
             <TechStackSection />
             <DownloadSection />

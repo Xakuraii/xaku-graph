@@ -153,110 +153,6 @@ export const EDITION_COMPARISON_ROWS: EditionComparisonRow[] = [
   },
 ];
 
-export interface KernelBenchmarkRow {
-  id: string;
-  workload: string;
-  pythonMedianMs: number;
-  rustReleaseMs: number;
-  ratioLabel: string;
-  category: 'vector' | 'projection' | 'stats';
-}
-
-export const NATIVE_KERNEL_BENCHMARKS: KernelBenchmarkRow[] = [
-  {
-    id: 'pairwise-200',
-    workload: 'Pairwise Matrix (200 x 128D)',
-    pythonMedianMs: 181.143,
-    rustReleaseMs: 0.569,
-    ratioLabel: '318.4x',
-    category: 'vector',
-  },
-  {
-    id: 'nn-10k-128',
-    workload: 'Nearest-Neighbor Search (10k x 128D)',
-    pythonMedianMs: 337.178,
-    rustReleaseMs: 2.735,
-    ratioLabel: '123.3x',
-    category: 'vector',
-  },
-  {
-    id: 'sim-2k',
-    workload: 'Vector Similarity (2,000-dim equivalent)',
-    pythonMedianMs: 129.267,
-    rustReleaseMs: 1.331,
-    ratioLabel: '97.1x',
-    category: 'vector',
-  },
-  {
-    id: 'nn-10k-384',
-    workload: 'Nearest-Neighbor Search (10k x 384D)',
-    pythonMedianMs: 416.686,
-    rustReleaseMs: 4.536,
-    ratioLabel: '91.9x',
-    category: 'vector',
-  },
-  {
-    id: 'spearman-50k',
-    workload: 'Spearman Correlations (50k rows x 8 cols)',
-    pythonMedianMs: 556.639,
-    rustReleaseMs: 64.251,
-    ratioLabel: '8.7x',
-    category: 'stats',
-  },
-  {
-    id: 'hash-500',
-    workload: 'Hash N-Gram Embeddings (500 texts, 128D)',
-    pythonMedianMs: 58.775,
-    rustReleaseMs: 7.094,
-    ratioLabel: '8.3x',
-    category: 'projection',
-  },
-  {
-    id: 'pca-500',
-    workload: 'PCA 2D (500 x 128D, dual-Gram eigensolver)',
-    pythonMedianMs: 21.105,
-    rustReleaseMs: 4.052,
-    ratioLabel: '5.2x',
-    category: 'projection',
-  },
-  {
-    id: 'kmeans-500',
-    workload: 'K-Means Clustering (k=5, 500 x 128D)',
-    pythonMedianMs: 7.753,
-    rustReleaseMs: 4.186,
-    ratioLabel: '1.9x',
-    category: 'projection',
-  },
-];
-
-export interface PipelineBenchmarkRow {
-  label: string;
-  baseline: string;
-  optimized: string;
-  note: string;
-}
-
-export const PIPELINE_BENCHMARKS: PipelineBenchmarkRow[] = [
-  {
-    label: 'Parquet Filter/Sort Query (50k rows x 10 cols)',
-    baseline: '12.687 ms eager read_parquet',
-    optimized: '7.912 ms lazy scan_parquet',
-    note: '37.6% lower median query latency via predicate and slice pushdown',
-  },
-  {
-    label: 'Desktop Python Worker Invocation',
-    baseline: '2,579.251 ms cold Python process',
-    optimized: '0.132 ms warm health / 2.853 ms sample',
-    note: 'Persistent NDJSON stdio_worker avoids interpreter restarts on subsequent calls',
-  },
-  {
-    label: 'Frontend Workspace Bundle Splitting',
-    baseline: '1,598.62 kB gzip (1 monolithic chunk)',
-    optimized: 'Lazy route + module chunks (Plotly deferred)',
-    note: 'Plotly visualization engine (~4,799.59 kB raw) only loads when entering studio charts',
-  },
-];
-
 export interface TechStackItem {
   name: string;
   layer: string;
@@ -323,6 +219,12 @@ export const TECH_STACK_ITEMS: TechStackItem[] = [
     name: 'TypeScript',
     layer: 'Typed Contracts & Workers',
     purpose: 'Enforces strict schemas across browser/desktop platform adapters and Web Worker message channels.',
+    scope: 'Shared / Web + Desktop',
+  },
+  {
+    name: 'Tailwind CSS',
+    layer: 'UI Styling & Theme System',
+    purpose: 'Powers dark/light theme polarity, responsive bento layouts, and consistent scientific typography.',
     scope: 'Shared / Web + Desktop',
   },
   {
