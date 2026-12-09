@@ -48,10 +48,18 @@ fi
 
 DESKTOP_BIN=""
 if [ "$LAUNCH_DESKTOP" = true ]; then
-    if [ -x "$PROJECT_ROOT/target/debug/xakugraph-desktop" ]; then
-        DESKTOP_BIN="$PROJECT_ROOT/target/debug/xakugraph-desktop"
-    elif [ -x "$PROJECT_ROOT/target/release/xakugraph-desktop" ]; then
-        DESKTOP_BIN="$PROJECT_ROOT/target/release/xakugraph-desktop"
+    DBG_BIN="$PROJECT_ROOT/target/debug/xakugraph-desktop"
+    REL_BIN="$PROJECT_ROOT/target/release/xakugraph-desktop"
+    if [ -x "$DBG_BIN" ] && [ -x "$REL_BIN" ]; then
+        if [ "$REL_BIN" -nt "$DBG_BIN" ]; then
+            DESKTOP_BIN="$REL_BIN"
+        else
+            DESKTOP_BIN="$DBG_BIN"
+        fi
+    elif [ -x "$DBG_BIN" ]; then
+        DESKTOP_BIN="$DBG_BIN"
+    elif [ -x "$REL_BIN" ]; then
+        DESKTOP_BIN="$REL_BIN"
     else
         echo "No pre-built desktop binary found. Run 'cargo build -p xakugraph-desktop' first or pass --web-only." >&2
         exit 1

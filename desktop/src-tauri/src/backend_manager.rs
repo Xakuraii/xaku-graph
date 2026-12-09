@@ -60,6 +60,9 @@ pub fn resolve_backend_dir() -> Option<PathBuf> {
             }
         }
     }
+    if let Some(found) = resolve_backend_dir_from(Path::new(env!("CARGO_MANIFEST_DIR"))) {
+        return Some(found);
+    }
     None
 }
 

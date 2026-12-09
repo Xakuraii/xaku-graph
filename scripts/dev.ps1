@@ -60,10 +60,12 @@ $DesktopExe = $null
 if ($LaunchDesktop) {
     $DebugExe = Join-Path $ProjectRoot "target\debug\xakugraph-desktop.exe"
     $ReleaseExe = Join-Path $ProjectRoot "target\release\xakugraph-desktop.exe"
-    if (Test-Path $DebugExe) {
-        $DesktopExe = $DebugExe
-    } elseif (Test-Path $ReleaseExe) {
-        $DesktopExe = $ReleaseExe
+    $Candidates = @($DebugExe, $ReleaseExe) |
+        Where-Object { Test-Path $_ } |
+        ForEach-Object { Get-Item $_ } |
+        Sort-Object LastWriteTimeUtc -Descending
+    if ($Candidates.Count -gt 0) {
+        $DesktopExe = $Candidates[0].FullName
     } else {
         Write-Error "No pre-built desktop binary found. Build it first with './scripts/build.ps1 -Desktop' (or pass -WebOnly to run standalone browser mode)."
         exit 1
