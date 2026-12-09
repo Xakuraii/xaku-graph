@@ -1,4 +1,7 @@
+import { render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Header } from '../src/components/Header';
+import { DESKTOP_DOWNLOAD_URL } from '../src/components/DesktopDownloadBanner';
 import { browserProcessingAdapter } from '../src/platform/adapters/browserAdapter';
 import { DesktopProcessingAdapter } from '../src/platform/adapters/desktopAdapter';
 import { buildFeatureMatrix, detectPlatformCapabilities } from '../src/platform/capabilities';
@@ -128,5 +131,30 @@ describe('Platform Engine & Capability Detection', () => {
       'python_worker_call',
       expect.objectContaining({ method: 'datasets.list' })
     );
+  });
+
+  it('shows Download Desktop CTA button in browser Header mode and hides it in desktop mode', () => {
+    const { rerender } = render(
+      <Header
+        health={null}
+        loading={false}
+        isDark={true}
+        onThemeChange={vi.fn()}
+        engineMode="browser"
+      />
+    );
+    const link = screen.getByRole('link', { name: /Download Desktop/i });
+    expect(link).toHaveAttribute('href', DESKTOP_DOWNLOAD_URL);
+
+    rerender(
+      <Header
+        health={null}
+        loading={false}
+        isDark={true}
+        onThemeChange={vi.fn()}
+        engineMode="desktop"
+      />
+    );
+    expect(screen.queryByRole('link', { name: /Download Desktop/i })).not.toBeInTheDocument();
   });
 });

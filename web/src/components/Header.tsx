@@ -1,5 +1,6 @@
 import React from 'react';
-import { Activity, ShieldCheck, Cpu, Menu, X } from 'lucide-react';
+import { Activity, ShieldCheck, Cpu, Download, Menu, X } from 'lucide-react';
+import { DESKTOP_DOWNLOAD_URL } from './DesktopDownloadBanner';
 import { ThemeToggle } from './ThemeToggle';
 import { HealthResponse } from '../types/api';
 import { ExecutionMode } from '../platform/types';
@@ -29,11 +30,7 @@ export const Header: React.FC<HeaderProps> = ({
     engineMode === 'browser' ? 'Browser WASM Active' : 'Local Engine Active';
   const activeCompactLabel = engineMode === 'browser' ? 'WASM' : 'Active';
   const activeDetailBadge =
-    engineMode === 'browser'
-      ? '(Client WASM)'
-      : engineMode === 'desktop'
-      ? '(Native + Python)'
-      : '(Port: 8000)';
+    engineMode === 'browser' ? '(Client WASM)' : '(Native + Python)';
   const coreLabel =
     engineMode === 'browser' ? 'xakugraph-wasm v1.0.0' : 'xakugraph-core v1.0.0';
 
@@ -121,6 +118,20 @@ export const Header: React.FC<HeaderProps> = ({
           <Cpu className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
           <span>{coreLabel}</span>
         </div>
+
+        {engineMode === 'browser' && (
+          <a
+            href={DESKTOP_DOWNLOAD_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center space-x-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold transition-colors shadow-sm"
+            title="Download XakuGraph Desktop for unrestricted datasets, Scikit-Learn ML, UMAP, PyTorch embeddings, and local ChromaDB"
+          >
+            <Download className="w-3.5 h-3.5 shrink-0" />
+            <span className="hidden sm:inline">Download Desktop</span>
+            <span className="sm:hidden">Desktop</span>
+          </a>
+        )}
 
         <ThemeToggle isDark={isDark} onToggle={onThemeChange} />
       </div>

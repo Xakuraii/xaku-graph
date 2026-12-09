@@ -237,6 +237,32 @@ describe('Standalone BrowserProcessingAdapter (Zero FastAPI)', () => {
     expect(trained.training_history).toHaveLength(4);
     expect(trained.classification?.accuracy).toBeGreaterThan(0.4);
 
+    await expect(
+      apiClient.trainMlModel({
+        name: 'Blocked Web GBDT',
+        dataset_id: 'sample-iris-dataset',
+        task_type: 'classification',
+        target_column: 'species',
+        feature_columns: ['sepal_length', 'sepal_width', 'petal_length', 'petal_width'],
+        algorithm: 'gradient_boosting',
+        test_size: 0.3,
+        n_steps: 4,
+      })
+    ).rejects.toThrow(/Gradient Boosting.*Desktop/i);
+
+    await expect(
+      apiClient.trainMlModel({
+        name: 'Too Many Browser Steps',
+        dataset_id: 'sample-iris-dataset',
+        task_type: 'classification',
+        target_column: 'species',
+        feature_columns: ['sepal_length', 'sepal_width'],
+        algorithm: 'logistic_regression',
+        test_size: 0.3,
+        n_steps: 20,
+      })
+    ).rejects.toThrow(/limited to 10 steps/i);
+
     // Cross-platform project bundle export/import
     const bundle = await adapter.exportProjectBundle();
     expect(bundle.schema).toBe('xakugraph-project/v1');

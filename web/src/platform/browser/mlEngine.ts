@@ -21,6 +21,9 @@ import {
   SAMPLE_IRIS_RUN_ID,
 } from './sampleFixtures';
 
+export const MAX_BROWSER_ML_ROWS = 2000;
+export const MAX_BROWSER_ML_STEPS = 10;
+
 const SAMPLE_RUNS = new Map<string, MlRunDetail>([
   [SAMPLE_IRIS_RUN_ID, SAMPLE_IRIS_ML_RUN],
   [SAMPLE_DIABETES_RUN_ID, SAMPLE_DIABETES_ML_RUN],
@@ -567,7 +570,13 @@ export const browserMlEngine = {
   async trainModel(payload: MlTrainRequest): Promise<MlRunDetail> {
     if (payload.algorithm === 'gradient_boosting') {
       throw new Error(
-        'Gradient Boosting training is Desktop-exclusive (Python Scikit-Learn). Choose Random Forest, Logistic Regression, or Ridge in browser mode.'
+        'Gradient Boosting training requires XakuGraph Desktop (Scikit-Learn engine). Choose Random Forest, Logistic Regression, or Ridge in browser mode, or download XakuGraph Desktop.'
+      );
+    }
+
+    if (payload.n_steps > MAX_BROWSER_ML_STEPS) {
+      throw new Error(
+        `Browser ML training is limited to ${MAX_BROWSER_ML_STEPS} steps to keep the tab responsive. Download XakuGraph Desktop for unrestricted training.`
       );
     }
 
@@ -579,6 +588,11 @@ export const browserMlEngine = {
     const cleanRows = ds.rows.filter(
       (r) => r[payload.target_column] !== null && r[payload.target_column] !== undefined
     );
+    if (cleanRows.length > MAX_BROWSER_ML_ROWS) {
+      throw new Error(
+        `Browser ML training supports up to ${MAX_BROWSER_ML_ROWS.toLocaleString()} rows (${cleanRows.length.toLocaleString()} provided). Download XakuGraph Desktop for full-scale training.`
+      );
+    }
     if (cleanRows.length < 10) {
       throw new Error('At least 10 non-null target rows are required for ML training.');
     }

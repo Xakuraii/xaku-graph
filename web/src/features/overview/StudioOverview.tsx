@@ -10,7 +10,9 @@ import {
   Zap,
   Terminal,
   FileSpreadsheet,
+  Download,
 } from 'lucide-react';
+import { DESKTOP_DOWNLOAD_URL } from '../../components/DesktopDownloadBanner';
 import { DatasetSummary, HealthResponse } from '../../types/api';
 import { PlatformCapabilities } from '../../platform/types';
 import { NavModuleId } from '../../layouts/AppLayout';
@@ -91,6 +93,18 @@ export const StudioOverview: React.FC<StudioOverviewProps> = ({
               <Binary className="w-4 h-4 text-brand-600 dark:text-brand-400" />
               <span>Open Vector Calculator</span>
             </button>
+
+            {capabilities?.mode === 'browser' && (
+              <a
+                href={DESKTOP_DOWNLOAD_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center space-x-2 px-4 py-2 rounded-lg bg-emerald-600/15 hover:bg-emerald-600/25 text-emerald-700 dark:text-emerald-300 font-semibold text-xs border border-emerald-500/30 transition-colors"
+              >
+                <Download className="w-4 h-4" />
+                <span>Download Desktop for Full Experience</span>
+              </a>
+            )}
           </div>
         </div>
       </div>
@@ -118,9 +132,9 @@ export const StudioOverview: React.FC<StudioOverviewProps> = ({
             Unified Processing Engine
           </h2>
           <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-            The same Python engine (Polars, NumPy, Scikit-learn) and Rust core (
-            <code>xakugraph-core</code>) power both the local web application and the desktop Tauri
-            application.
+            Native Rust (<code>xakugraph-core</code>) and Python 3.12 workers power full-scale
+            Desktop execution, while <code>xakugraph-wasm</code> enables standalone browser
+            computation.
           </p>
         </div>
 
@@ -324,9 +338,22 @@ export const StudioOverview: React.FC<StudioOverviewProps> = ({
                   : 'Native FS'}
               </p>
             </div>
-            <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-brand-500/10 text-brand-700 dark:text-brand-400">
-              Max file: {capabilities.maxUploadSizeMb} MB
-            </span>
+            <div className="flex items-center space-x-2">
+              <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-brand-500/10 text-brand-700 dark:text-brand-400">
+                Max file: {capabilities.maxUploadSizeMb} MB
+              </span>
+              {capabilities.mode === 'browser' && (
+                <a
+                  href={DESKTOP_DOWNLOAD_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center space-x-1 text-[11px] font-semibold px-2.5 py-1 rounded bg-brand-600 hover:bg-brand-500 text-white transition-colors"
+                >
+                  <Download className="w-3 h-3" />
+                  <span>Unlock Full Desktop</span>
+                </a>
+              )}
+            </div>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
             {capabilities.features.map((feat) => (
@@ -362,9 +389,7 @@ export const StudioOverview: React.FC<StudioOverviewProps> = ({
             <span className="font-medium text-slate-800 dark:text-slate-300">
               {capabilities?.mode === 'browser'
                 ? 'Browser WASM Processing Engine Online:'
-                : capabilities?.mode === 'desktop'
-                ? 'Native Rust + Python Worker Online:'
-                : 'FastAPI Processing Engine Online:'}
+                : 'Native Rust + Python Worker Online:'}
             </span>
             <span className="font-mono text-slate-600 dark:text-slate-400">
               {health.system_info.python_version.split(' ')[0]} on {health.system_info.platform}

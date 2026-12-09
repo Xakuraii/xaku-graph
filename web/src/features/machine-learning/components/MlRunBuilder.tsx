@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Cpu, Upload, X } from 'lucide-react';
+import { engineManager } from '../../../platform/engineManager';
 import {
   DatasetSummary,
   MlAlgorithm,
@@ -63,6 +64,9 @@ export const MlRunBuilder: React.FC<MlRunBuilderProps> = ({
   onImport,
   onClose,
 }) => {
+  const isBrowserMode = engineManager.getEngine().mode === 'browser';
+  const maxSteps = isBrowserMode ? 10 : 25;
+
   const [name, setName] = useState('');
   const [datasetId, setDatasetId] = useState<string>(datasets[0]?.id ?? 'sample-iris-dataset');
   const [taskType, setTaskType] = useState<MlTaskType>('classification');
@@ -70,7 +74,7 @@ export const MlRunBuilder: React.FC<MlRunBuilderProps> = ({
   const [targetColumn, setTargetColumn] = useState<string>('species');
   const [selectedFeatures, setSelectedFeatures] = useState<string[]>([]);
   const [testSize, setTestSize] = useState<number>(0.25);
-  const [nSteps, setNSteps] = useState<number>(10);
+  const [nSteps, setNSteps] = useState<number>(isBrowserMode ? 8 : 10);
 
   const [importFormat, setImportFormat] = useState<'json' | 'csv'>('json');
   const [importName, setImportName] = useState('Imported CSV Evaluation Run');
@@ -190,7 +194,9 @@ export const MlRunBuilder: React.FC<MlRunBuilderProps> = ({
             }`}
           >
             <Cpu className="w-3.5 h-3.5" />
-            <span>Train Local Scikit-Learn Model</span>
+            <span>
+              {isBrowserMode ? 'Train Browser Model (Limited)' : 'Train Local Scikit-Learn Model'}
+            </span>
           </button>
 
           <button
@@ -259,7 +265,9 @@ export const MlRunBuilder: React.FC<MlRunBuilderProps> = ({
                   className="rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-2 text-slate-900 dark:text-white"
                 >
                   <option value="random_forest">Random Forest</option>
-                  <option value="gradient_boosting">Gradient Boosting</option>
+                  <option value="gradient_boosting" disabled={isBrowserMode}>
+                    {isBrowserMode ? 'Gradient Boosting (Desktop Only)' : 'Gradient Boosting'}
+                  </option>
                   {taskType === 'classification' ? (
                     <option value="logistic_regression">Logistic (SGD)</option>
                   ) : (
@@ -330,9 +338,9 @@ export const MlRunBuilder: React.FC<MlRunBuilderProps> = ({
               <input
                 type="range"
                 min={4}
-                max={20}
+                max={maxSteps}
                 step={1}
-                value={nSteps}
+                value={Math.min(nSteps, maxSteps)}
                 onChange={(e) => setNSteps(Number(e.target.value))}
                 className="w-full accent-brand-500 mt-2"
               />
